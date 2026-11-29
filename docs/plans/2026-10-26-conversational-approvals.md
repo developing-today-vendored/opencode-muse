@@ -12,7 +12,7 @@ native support, resolve approvals conversationally.
 
 - `approval/request` carries `approvalId`, `currentRequirementId`, and
   `availableChoices: [{ choiceId, decision: approve|reject, label, scope,
-  acceptsFeedback?, rulePreview? }]`. There is NO protocol-level "Other" or
+acceptsFeedback?, rulePreview? }]`. There is NO protocol-level "Other" or
   free-text verdict: a real `choiceId` must always be picked.
 - `approval/decide` takes `approvalId`, `choiceId`, `requirementId`,
   `sessionId`, `commandId`, plus optional `feedback`.
@@ -45,7 +45,7 @@ native support, resolve approvals conversationally.
 ## Matcher spec
 
 - `norm(s)` = lowercase, keep `[a-z0-9]` only.
-- Choice *i* (1-based) with letter L and label T matches iff `norm(input)`
+- Choice _i_ (1-based) with letter L and label T matches iff `norm(input)`
   equals `norm(L)`, `norm(T)`, `norm(L+T)`, or `String(i)`.
 - Accept iff exactly one choice matches; else ambiguous (re-ask, then deny).
 - Never match by meaning: "yes"/"no"/"ok" match nothing unless they equal a

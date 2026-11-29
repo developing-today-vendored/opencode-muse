@@ -8,7 +8,11 @@ import {
 } from "../../src/msp/pdf.js";
 import { extractTurnInput } from "../../src/model/prompt.js";
 
-function fakeFs(): PdfFileSystem & { files: Map<string, Uint8Array>; chmodCalls: string[]; rmCalls: string[] } {
+function fakeFs(): PdfFileSystem & {
+  files: Map<string, Uint8Array>;
+  chmodCalls: string[];
+  rmCalls: string[];
+} {
   const files = new Map<string, Uint8Array>();
   const chmodCalls: string[] = [];
   const rmCalls: string[] = [];
@@ -16,14 +20,20 @@ function fakeFs(): PdfFileSystem & { files: Map<string, Uint8Array>; chmodCalls:
     files,
     chmodCalls,
     rmCalls,
-    async mkdir(_dir: string, _opts?: { recursive?: boolean }): Promise<void> {},
+    async mkdir(
+      _dir: string,
+      _opts?: { recursive?: boolean },
+    ): Promise<void> {},
     async writeFile(path: string, data: Uint8Array): Promise<void> {
       files.set(path, data);
     },
     async chmod(path: string, _mode: number): Promise<void> {
       chmodCalls.push(path);
     },
-    async rm(path: string, _opts?: { recursive?: boolean; force?: boolean }): Promise<void> {
+    async rm(
+      path: string,
+      _opts?: { recursive?: boolean; force?: boolean },
+    ): Promise<void> {
       rmCalls.push(path);
       for (const key of [...files.keys()]) {
         if (key === path || key.startsWith(`${path}/`)) files.delete(key);
@@ -33,13 +43,23 @@ function fakeFs(): PdfFileSystem & { files: Map<string, Uint8Array>; chmodCalls:
 }
 
 const pdfPart = (data: Uint8Array) =>
-  [{ role: "user", content: [{ type: "file", mediaType: "application/pdf", data }] }] as unknown as LanguageModelV3Prompt;
+  [
+    {
+      role: "user",
+      content: [{ type: "file", mediaType: "application/pdf", data }],
+    },
+  ] as unknown as LanguageModelV3Prompt;
 
 describe("PDF workspace staging (#33)", () => {
   test("stage.savesUuidPdfAndLabelsTheTurn", async () => {
     const fs = fakeFs();
     const stage = createPdfStager("/ws", fs);
-    const result = await extractTurnInput(pdfPart(Uint8Array.from([1, 2, 3])), [], [], { stagePdfAttachment: stage });
+    const result = await extractTurnInput(
+      pdfPart(Uint8Array.from([1, 2, 3])),
+      [],
+      [],
+      { stagePdfAttachment: stage },
+    );
 
     expect(result.ok).toBe(true);
     const paths = [...fs.files.keys()];
@@ -49,7 +69,12 @@ describe("PDF workspace staging (#33)", () => {
     expect(fs.chmodCalls).toEqual(paths);
     expect(result).toMatchObject({
       ok: true,
-      parts: [{ type: "text", text: `[Attached PDF saved to ${paths[0]} (3 bytes): read it with your tools if needed]` }],
+      parts: [
+        {
+          type: "text",
+          text: `[Attached PDF saved to ${paths[0]} (3 bytes): read it with your tools if needed]`,
+        },
+      ],
     });
   });
 
@@ -67,9 +92,17 @@ describe("PDF workspace staging (#33)", () => {
       throw new Error("EACCES");
     };
     const stage = createPdfStager("/ws", fs);
-    const result = await extractTurnInput(pdfPart(Uint8Array.from([1])), [], [], { stagePdfAttachment: stage });
+    const result = await extractTurnInput(
+      pdfPart(Uint8Array.from([1])),
+      [],
+      [],
+      { stagePdfAttachment: stage },
+    );
 
-    expect(result).toMatchObject({ ok: false, error: { code: "pdf-stage-failed", mediaType: "application/pdf" } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "pdf-stage-failed", mediaType: "application/pdf" },
+    });
   });
 
   test("stage.oversizePdfFailsBeforeStaging", async () => {
@@ -80,7 +113,10 @@ describe("PDF workspace staging (#33)", () => {
       maxMediaBytes: 8,
     });
 
-    expect(result).toMatchObject({ ok: false, error: { code: "media-too-large" } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "media-too-large" },
+    });
     expect(fs.files.size).toBe(0);
   });
 
@@ -91,12 +127,22 @@ describe("PDF workspace staging (#33)", () => {
       {
         role: "user",
         content: [
-          { type: "file", mediaType: "application/pdf", data: Uint8Array.from([1]) },
-          { type: "file", mediaType: "application/pdf", data: Uint8Array.from([2, 2]) },
+          {
+            type: "file",
+            mediaType: "application/pdf",
+            data: Uint8Array.from([1]),
+          },
+          {
+            type: "file",
+            mediaType: "application/pdf",
+            data: Uint8Array.from([2, 2]),
+          },
         ],
       },
     ] as unknown as LanguageModelV3Prompt;
-    const result = await extractTurnInput(prompt, [], [], { stagePdfAttachment: stage });
+    const result = await extractTurnInput(prompt, [], [], {
+      stagePdfAttachment: stage,
+    });
 
     expect(result.ok).toBe(true);
     const parts = (result.ok && result.parts) || [];

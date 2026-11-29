@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { ApprovalExchange, type ApprovalRequestParams } from "../../src/msp/approvals.js";
+import {
+  ApprovalExchange,
+  type ApprovalRequestParams,
+} from "../../src/msp/approvals.js";
 
-function request(overrides: Partial<ApprovalRequestParams> = {}): ApprovalRequestParams {
+function request(
+  overrides: Partial<ApprovalRequestParams> = {},
+): ApprovalRequestParams {
   return {
     approvalId: "approval-1",
     currentRequirementId: "req-1",
@@ -18,7 +23,9 @@ describe("approvals.ApprovalExchange", () => {
     const exchange = new ApprovalExchange({ timeoutMs: 50 });
     let settled = false;
     const pending = exchange.requestApproval(request());
-    void pending.then(() => { settled = true; });
+    void pending.then(() => {
+      settled = true;
+    });
     expect(exchange.pendingApprovalIds()).toEqual(["approval-1"]);
     expect(settled).toBe(false);
     expect(exchange.settle("approval-1", true)).toBe(true);
@@ -42,7 +49,9 @@ describe("approvals.ApprovalExchange", () => {
   test("new requirement id opens a new stage", async () => {
     const exchange = new ApprovalExchange({ timeoutMs: 50 });
     const first = exchange.requestApproval(request());
-    const second = exchange.requestApproval(request({ currentRequirementId: "req-2" }));
+    const second = exchange.requestApproval(
+      request({ currentRequirementId: "req-2" }),
+    );
     expect(second).not.toBe(first);
     expect(exchange.pendingApprovalIds()).toEqual(["approval-1"]);
     exchange.settle("approval-1", true);
@@ -68,7 +77,11 @@ describe("approvals.ApprovalExchange", () => {
   test("verdict wait times out as denied", async () => {
     const exchange = new ApprovalExchange({ timeoutMs: 5 });
     const verdict = await exchange.requestApproval(request());
-    expect(verdict).toEqual({ approved: false, timedOut: true, params: request() });
+    expect(verdict).toEqual({
+      approved: false,
+      timedOut: true,
+      params: request(),
+    });
     expect(exchange.pendingApprovalIds()).toEqual([]);
   });
 
@@ -85,13 +98,18 @@ describe("approvals.ApprovalExchange", () => {
     await pending;
     exchange.markDecided("approval-1", "req-1");
     const replay = exchange.requestApproval(request());
-    await expect(replay).resolves.toEqual({ alreadyDecided: true, params: request() });
+    await expect(replay).resolves.toEqual({
+      alreadyDecided: true,
+      params: request(),
+    });
     expect(exchange.pendingApprovalIds()).toEqual([]);
   });
 
   test("malformed requests are refused without parking", async () => {
     const exchange = new ApprovalExchange({ timeoutMs: 50 });
-    await expect(exchange.requestApproval({} as ApprovalRequestParams)).rejects.toThrow("unroutable-approval-request");
+    await expect(
+      exchange.requestApproval({} as ApprovalRequestParams),
+    ).rejects.toThrow("unroutable-approval-request");
     expect(exchange.pendingApprovalIds()).toEqual([]);
   });
 
@@ -101,17 +119,28 @@ describe("approvals.ApprovalExchange", () => {
     const exchange = new ApprovalExchange({ timeoutMs: 50 });
     const wire = request({
       currentRequirementId: { approvalId: "approval-1", sourceIndex: 0 },
-      availableChoices: [{ choiceId: "allow-once", decision: "approve", label: "Allow once", scope: "once" }],
+      availableChoices: [
+        {
+          choiceId: "allow-once",
+          decision: "approve",
+          label: "Allow once",
+          scope: "once",
+        },
+      ],
     });
     let settled = false;
     const pending = exchange.requestApproval(wire);
-    void pending.then(() => { settled = true; });
+    void pending.then(() => {
+      settled = true;
+    });
     expect(exchange.pendingApprovalIds()).toEqual(["approval-1"]);
     expect(settled).toBe(false);
     const described = exchange.describePending();
     expect(described).toHaveLength(1);
     expect(described[0]?.requirementId).toBe("approval-1:0");
-    expect(described[0]?.choices).toEqual([{ choiceId: "allow-once", label: "Allow once", scope: "once" }]);
+    expect(described[0]?.choices).toEqual([
+      { choiceId: "allow-once", label: "Allow once", scope: "once" },
+    ]);
     expect(exchange.settle("approval-1", true)).toBe(true);
     const verdict = await pending;
     expect(verdict).toMatchObject({ approved: true });
@@ -120,16 +149,21 @@ describe("approvals.ApprovalExchange", () => {
 
   test("distinct wire stages park alongside each other", async () => {
     const exchange = new ApprovalExchange({ timeoutMs: 50 });
-    const first = exchange.requestApproval(request({
-      currentRequirementId: { approvalId: "approval-1", sourceIndex: 0 },
-    }));
-    const second = exchange.requestApproval(request({
-      currentRequirementId: { approvalId: "approval-1", sourceIndex: 1 },
-    }));
+    const first = exchange.requestApproval(
+      request({
+        currentRequirementId: { approvalId: "approval-1", sourceIndex: 0 },
+      }),
+    );
+    const second = exchange.requestApproval(
+      request({
+        currentRequirementId: { approvalId: "approval-1", sourceIndex: 1 },
+      }),
+    );
     expect(second).not.toBe(first);
     // describePending reports the latest stage per approval.
-    expect(exchange.describePending().map((entry) => entry.requirementId))
-      .toEqual(["approval-1:1"]);
+    expect(
+      exchange.describePending().map((entry) => entry.requirementId),
+    ).toEqual(["approval-1:1"]);
     exchange.settle("approval-1", true);
     await first;
     await second;

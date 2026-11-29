@@ -30,7 +30,9 @@ describe("Contributor billing lane", () => {
         error = caught;
       }
       expect(error).toBeInstanceOf(MuseInvalidConfigError);
-      expect((error as MuseInvalidConfigError).code).toBe("MUSE_INVALID_CONFIG");
+      expect((error as MuseInvalidConfigError).code).toBe(
+        "MUSE_INVALID_CONFIG",
+      );
     }
   });
 
@@ -40,16 +42,32 @@ describe("Contributor billing lane", () => {
   });
 
   test("contributor.buildsOneBaseArgvForEveryServeHost", () => {
-    expect(baseServeArgs("meta", "on")).toEqual(["serve", "--provider", "meta", "--contributor-mode", "on"]);
-    expect(baseServeArgs("meta", "off")).toEqual(["serve", "--provider", "meta", "--contributor-mode", "off"]);
+    expect(baseServeArgs("meta", "on")).toEqual([
+      "serve",
+      "--provider",
+      "meta",
+      "--contributor-mode",
+      "on",
+    ]);
+    expect(baseServeArgs("meta", "off")).toEqual([
+      "serve",
+      "--provider",
+      "meta",
+      "--contributor-mode",
+      "off",
+    ]);
   });
 
   test("contributor.capabilityCheckPassesWhenTheCliAdvertisesTheFlag", async () => {
-    await assertContributorFlagSupported("muse", async () => ({ stdout: "--contributor-mode <on|off>\n" }));
+    await assertContributorFlagSupported("muse", async () => ({
+      stdout: "--contributor-mode <on|off>\n",
+    }));
   });
 
   test("contributor.capabilityCheckFailsClosedWithoutTheFlag", async () => {
-    const error = await assertContributorFlagSupported("muse", async () => ({ stdout: "--provider <name>\n" })).then(
+    const error = await assertContributorFlagSupported("muse", async () => ({
+      stdout: "--provider <name>\n",
+    })).then(
       () => null,
       (caught: unknown) => caught,
     );
@@ -71,7 +89,9 @@ describe("Contributor billing lane", () => {
   });
 
   test("contributor.paygNoticePointsAtTheOfficialPathWithoutReadingTheKey", () => {
-    const notice = paygBillingNotice({ META_API_KEY: "sk-ant-secret-sentinel" });
+    const notice = paygBillingNotice({
+      META_API_KEY: "sk-ant-secret-sentinel",
+    });
     expect(notice).toContain("metamate");
     expect(notice).not.toContain("sk-ant-secret-sentinel");
     expect(paygBillingNotice({})).toBeUndefined();
