@@ -57,7 +57,8 @@ npm Trusted Publisher entry does not match the workflow identity (owner,
 repository, workflow filename, environment). Confirm both before debugging
 further. For a release event GitHub executes the workflow file at the
 release tag's commit, so a workflow fix only takes effect from the next tag
-pointing at a commit that contains it. 4. Verify the version on the npm package page after the workflow succeeds.
+pointing at a commit that contains it.
+4. Verify the version on the npm package page after the workflow succeeds.
 
 Creating a GitHub Release before the first manual npm publish will not work:
 the OIDC trust relationship cannot be configured until the package exists.

@@ -49,14 +49,8 @@ export const fallbackCatalog: Model.Info[] = [
   } as unknown as Model.Info,
 ];
 
-export function openCodeModelId(
-  profileId: string | null,
-  modelId: string,
-): string {
-  const profileKey =
-    profileId === null
-      ? "no-profile"
-      : `profile-${encodeURIComponent(profileId)}`;
+export function openCodeModelId(profileId: string | null, modelId: string): string {
+  const profileKey = profileId === null ? "no-profile" : `profile-${encodeURIComponent(profileId)}`;
   return `muse-${profileKey}-model-${encodeURIComponent(modelId)}`;
 }
 
@@ -77,29 +71,23 @@ function costInfo(row: MuseCatalogRow): Model.Info["cost"] {
   const input = parseCost(row.cost.input);
   const output = parseCost(row.cost.output);
   const cached = parseCost(row.cost.cached);
-  if (input === undefined || output === undefined || cached === undefined)
-    return [];
-  return [
-    { input, output, cache: { read: cached, write: 0 } },
-  ] as unknown as Model.Info["cost"];
+  if (input === undefined || output === undefined || cached === undefined) return [];
+  return [{ input, output, cache: { read: cached, write: 0 } }] as unknown as Model.Info["cost"];
 }
 
 function modelInfo(row: MuseCatalogRow): Model.Info {
-  const limitsKnown =
-    Number.isInteger(row.contextLimit) &&
-    row.contextLimit !== null &&
-    row.contextLimit > 0 &&
-    Number.isInteger(row.outputLimit) &&
-    row.outputLimit !== null &&
-    row.outputLimit > 0;
+  const limitsKnown = Number.isInteger(row.contextLimit)
+    && row.contextLimit !== null
+    && row.contextLimit > 0
+    && Number.isInteger(row.outputLimit)
+    && row.outputLimit !== null
+    && row.outputLimit > 0;
   const effortVariants = Array.isArray(row.variants) ? row.variants : [];
   return {
     id: openCodeModelId(row.profileId, row.modelId),
     modelID: row.modelId,
     providerID: MUSE_PROVIDER_ID,
-    name: limitsKnown
-      ? row.displayLabel
-      : `${row.displayLabel} (limits unavailable)`,
+    name: limitsKnown ? row.displayLabel : `${row.displayLabel} (limits unavailable)`,
     capabilities: {
       tools: true,
       input: ["text", "image", "video"],
@@ -121,24 +109,13 @@ export function buildOpenCodeCatalog(
   museCatalog: MuseCatalogSnapshot | undefined,
   fallback: readonly Model.Info[] = fallbackCatalog,
 ): Model.Info[] {
-  if (
-    museCatalog?.source !== "providerCatalog" ||
-    museCatalog.models.length === 0
-  )
-    return [...fallback];
-  const rows = museCatalog.models.filter(
-    (row) =>
-      row.providerId.length > 0 &&
-      row.modelId.length > 0 &&
-      row.displayLabel.length > 0,
-  );
+  if (museCatalog?.source !== "providerCatalog" || museCatalog.models.length === 0) return [...fallback];
+  const rows = museCatalog.models.filter((row) => row.providerId.length > 0 && row.modelId.length > 0 && row.displayLabel.length > 0);
   if (rows.length === 0) return [...fallback];
   return rows.map(modelInfo);
 }
 
-export function buildMuseModelIndex(
-  museCatalog: MuseCatalogSnapshot,
-): Map<string, MuseModelSelection> {
+export function buildMuseModelIndex(museCatalog: MuseCatalogSnapshot): Map<string, MuseModelSelection> {
   const result = new Map<string, MuseModelSelection>();
   if (museCatalog.source !== "providerCatalog") return result;
   for (const row of museCatalog.models) {
@@ -149,9 +126,7 @@ export function buildMuseModelIndex(
       modelId: row.modelId,
       isActive: row.isActive,
       isDefault: row.isDefault,
-      ...(row.defaultReasoningEffort !== undefined
-        ? { defaultReasoningEffort: row.defaultReasoningEffort }
-        : {}),
+      ...(row.defaultReasoningEffort !== undefined ? { defaultReasoningEffort: row.defaultReasoningEffort } : {}),
       variantsKnown: Array.isArray(row.variants),
       variants: Array.isArray(row.variants) ? [...row.variants] : [],
     });
@@ -164,9 +139,7 @@ export class CatalogCache {
   private currentSelectionIndex = new Map<string, MuseModelSelection>();
   private live = false;
 
-  constructor(
-    private readonly fallback: readonly Model.Info[] = fallbackCatalog,
-  ) {
+  constructor(private readonly fallback: readonly Model.Info[] = fallbackCatalog) {
     this.currentModels = [...fallback];
   }
 
@@ -182,18 +155,14 @@ export class CatalogCache {
     return this.live;
   }
 
-  async refresh(
-    fetchCatalog: () => Promise<MuseCatalogSnapshot>,
-    reload: () => Promise<void>,
-  ): Promise<boolean> {
+  async refresh(fetchCatalog: () => Promise<MuseCatalogSnapshot>, reload: () => Promise<void>): Promise<boolean> {
     let snapshot: MuseCatalogSnapshot;
     try {
       snapshot = await fetchCatalog();
     } catch {
       return false;
     }
-    if (snapshot.source !== "providerCatalog" || snapshot.models.length === 0)
-      return false;
+    if (snapshot.source !== "providerCatalog" || snapshot.models.length === 0) return false;
 
     let models: Model.Info[];
     let index: Map<string, MuseModelSelection>;
@@ -203,11 +172,7 @@ export class CatalogCache {
     } catch {
       return false;
     }
-    if (
-      index.size === 0 ||
-      (models.length === this.fallback.length &&
-        models.every((model) => model.id === FALLBACK_ID))
-    ) {
+    if (index.size === 0 || models.length === this.fallback.length && models.every((model) => model.id === FALLBACK_ID)) {
       return false;
     }
 

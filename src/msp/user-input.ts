@@ -42,7 +42,7 @@ export interface UserInputAnswer {
  */
 export function validUserInputAnswers(
   questions: readonly UserInputQuestion[],
-  answers: readonly UserInputAnswer[],
+  answers: readonly UserInputAnswer[]
 ): boolean {
   if (answers.length === 0) return false;
   const byId = new Map(questions.map((question) => [question.id, question]));
@@ -50,25 +50,16 @@ export function validUserInputAnswers(
     const question = byId.get(answer.questionId);
     if (!question) return false;
     const offered = new Set(question.options.map((option) => option.label));
-    if (
-      answer.selectedLabel !== undefined &&
-      !offered.has(answer.selectedLabel)
-    )
-      return false;
+    if (answer.selectedLabel !== undefined && !offered.has(answer.selectedLabel)) return false;
     if (answer.selectedLabels !== undefined) {
       if (!Array.isArray(answer.selectedLabels)) return false;
       const seen = new Set<string>();
       for (const label of answer.selectedLabels) {
-        if (typeof label !== "string" || !offered.has(label) || seen.has(label))
-          return false;
+        if (typeof label !== "string" || !offered.has(label) || seen.has(label)) return false;
         seen.add(label);
       }
     }
-    if (
-      answer.selectedLabel === undefined &&
-      answer.selectedLabels === undefined
-    )
-      return false;
+    if (answer.selectedLabel === undefined && answer.selectedLabels === undefined) return false;
   }
   return true;
 }
@@ -85,18 +76,10 @@ export function presentableQuestion(value: unknown): UserInputQuestion | null {
   return question;
 }
 
-export function isMultiSelectQuestion(
-  selection: UserInputSelection | undefined,
-): boolean {
+export function isMultiSelectQuestion(selection: UserInputSelection | undefined): boolean {
   if (!selection) return false;
-  if (
-    typeof selection.mode === "string" &&
-    selection.mode.toLowerCase().includes("multi")
-  )
-    return true;
-  return (
-    typeof selection.maxSelections === "number" && selection.maxSelections > 1
-  );
+  if (typeof selection.mode === "string" && selection.mode.toLowerCase().includes("multi")) return true;
+  return typeof selection.maxSelections === "number" && selection.maxSelections > 1;
 }
 
 /**
@@ -111,21 +94,14 @@ export function renderConversationalQuestionPrompt(input: {
   received?: string;
 }): string {
   const lines = input.question.options.map((option, index) => {
-    const suffix =
-      typeof option.description === "string" && option.description !== ""
-        ? ` — ${option.description}`
-        : "";
+    const suffix = typeof option.description === "string" && option.description !== "" ? ` — ${option.description}` : "";
     return `${CHOICE_LETTERS[index] ?? "?"}. ${option.label}${suffix}`;
   });
-  const contract =
-    "Reply with one option (letter, number, or name). Anything else is asked once more, then the request is cancelled.";
+  const contract = "Reply with one option (letter, number, or name). Anything else is asked once more, then the request is cancelled.";
   const action = input.toolName ? ` while running \`${input.toolName}\`` : "";
   const header = `**Question** (opencode-muse bridge message, not the model)${action}: ${input.question.header}\n${input.question.question}`;
   if (input.attempt > 0 && input.received !== undefined) {
-    const quoted =
-      input.received.length > 200
-        ? `${input.received.slice(0, 200)}…`
-        : input.received;
+    const quoted = input.received.length > 200 ? `${input.received.slice(0, 200)}…` : input.received;
     return `${header}\nI didn't understand "${quoted}" — reply with one of:\n${lines.join("\n")}\n${contract}`;
   }
   return `${header}\n${lines.join("\n")}\n${contract}`;
@@ -161,13 +137,10 @@ function asQuestion(value: unknown): UserInputQuestion | null {
   for (const entry of candidate.options) {
     if (typeof entry !== "object" || entry === null) continue;
     const option = entry as Record<string, unknown>;
-    if (typeof option.label !== "string" || option.label.trim() === "")
-      continue;
+    if (typeof option.label !== "string" || option.label.trim() === "") continue;
     options.push({
       label: option.label,
-      ...(typeof option.description === "string"
-        ? { description: option.description }
-        : {}),
+      ...(typeof option.description === "string" ? { description: option.description } : {}),
     });
   }
   const selection = candidate.selection;
@@ -178,26 +151,18 @@ function asQuestion(value: unknown): UserInputQuestion | null {
     options,
     ...(typeof selection === "object" && selection !== null
       ? {
-          selection: {
-            ...((selection as Record<string, unknown>).mode !== undefined
-              ? { mode: (selection as Record<string, unknown>).mode as string }
-              : {}),
-            ...((selection as Record<string, unknown>).minSelections !==
-            undefined
-              ? {
-                  minSelections: (selection as Record<string, unknown>)
-                    .minSelections as number,
-                }
-              : {}),
-            ...((selection as Record<string, unknown>).maxSelections !==
-            undefined
-              ? {
-                  maxSelections: (selection as Record<string, unknown>)
-                    .maxSelections as number,
-                }
-              : {}),
-          },
-        }
+        selection: {
+          ...((selection as Record<string, unknown>).mode !== undefined
+            ? { mode: (selection as Record<string, unknown>).mode as string }
+            : {}),
+          ...((selection as Record<string, unknown>).minSelections !== undefined
+            ? { minSelections: (selection as Record<string, unknown>).minSelections as number }
+            : {}),
+          ...((selection as Record<string, unknown>).maxSelections !== undefined
+            ? { maxSelections: (selection as Record<string, unknown>).maxSelections as number }
+            : {}),
+        },
+      }
       : {}),
   };
 }
@@ -212,9 +177,7 @@ function asRequestParams(value: unknown): UserInputRequestParams | null {
   if (typeof params.itemId !== "string") return null;
   if (typeof params.viewCursor !== "string") return null;
   if (!Array.isArray(params.questions)) return null;
-  const questions = params.questions
-    .map(asQuestion)
-    .filter((question): question is UserInputQuestion => question !== null);
+  const questions = params.questions.map(asQuestion).filter((question): question is UserInputQuestion => question !== null);
   return {
     userInputId: params.userInputId,
     sessionId: params.sessionId,
@@ -222,9 +185,7 @@ function asRequestParams(value: unknown): UserInputRequestParams | null {
     toolCallId: params.toolCallId,
     itemId: params.itemId,
     viewCursor: params.viewCursor,
-    ...(typeof params.toolName === "string"
-      ? { toolName: params.toolName }
-      : {}),
+    ...(typeof params.toolName === "string" ? { toolName: params.toolName } : {}),
     questions,
   };
 }
@@ -254,11 +215,7 @@ interface PendingUserInput {
 export class UserInputExchange {
   private readonly pending = new Map<string, PendingUserInput>();
   private readonly decided = new Set<string>();
-  constructor(
-    private readonly options: { timeoutMs: number } = {
-      timeoutMs: 10 * 60 * 1000,
-    },
-  ) {}
+  constructor(private readonly options: { timeoutMs: number } = { timeoutMs: 10 * 60 * 1000 }) {}
 
   pendingUserInputIds(): string[] {
     return [...this.pending.keys()];
@@ -266,8 +223,7 @@ export class UserInputExchange {
 
   requestUserInput(params: unknown): Promise<UserInputVerdict> {
     const parsed = asRequestParams(params);
-    if (parsed === null)
-      return Promise.reject(new Error("unroutable-user-input-request"));
+    if (parsed === null) return Promise.reject(new Error("unroutable-user-input-request"));
     if (this.decided.has(parsed.userInputId)) {
       return Promise.resolve({ alreadyDecided: true as const, params: parsed });
     }
@@ -277,19 +233,14 @@ export class UserInputExchange {
       return existing.stage.promise;
     }
     let resolveStage!: (verdict: UserInputVerdict) => void;
-    const promise = new Promise<UserInputVerdict>((resolve) => {
-      resolveStage = resolve;
-    });
+    const promise = new Promise<UserInputVerdict>((resolve) => { resolveStage = resolve; });
     const pending: PendingUserInput = {
       userInputId: parsed.userInputId,
       stage: { params: parsed, resolve: resolveStage, promise },
       timer: undefined,
       answers: [],
     };
-    pending.timer = setTimeout(
-      () => this.timeOut(parsed.userInputId),
-      this.options.timeoutMs,
-    );
+    pending.timer = setTimeout(() => this.timeOut(parsed.userInputId), this.options.timeoutMs);
     this.pending.set(parsed.userInputId, pending);
     return promise;
   }
@@ -310,10 +261,7 @@ export class UserInputExchange {
     const pending = this.pending.get(userInputId);
     if (!pending) return false;
     this.clear(userInputId);
-    pending.stage.resolve({
-      cancelled: true as const,
-      params: pending.stage.params,
-    });
+    pending.stage.resolve({ cancelled: true as const, params: pending.stage.params });
     return true;
   }
 
@@ -339,31 +287,15 @@ export class UserInputExchange {
    * the number of still-unanswered questions, or null when the request or
    * the question is unknown.
    */
-  appendAnswer(
-    userInputId: string,
-    answer: UserInputAnswer,
-  ): { remaining: number; answers: UserInputAnswer[] } | null {
+  appendAnswer(userInputId: string, answer: UserInputAnswer): { remaining: number; answers: UserInputAnswer[] } | null {
     const pending = this.pending.get(userInputId);
     if (!pending) return null;
-    if (
-      !pending.stage.params.questions.some(
-        (question) => question.id === answer.questionId,
-      )
-    )
-      return null;
-    if (
-      !pending.answers.some(
-        (recorded) => recorded.questionId === answer.questionId,
-      )
-    ) {
+    if (!pending.stage.params.questions.some((question) => question.id === answer.questionId)) return null;
+    if (!pending.answers.some((recorded) => recorded.questionId === answer.questionId)) {
       pending.answers.push(answer);
     }
-    const answered = new Set(
-      pending.answers.map((recorded) => recorded.questionId),
-    );
-    const remaining = pending.stage.params.questions.filter(
-      (question) => !answered.has(question.id),
-    ).length;
+    const answered = new Set(pending.answers.map((recorded) => recorded.questionId));
+    const remaining = pending.stage.params.questions.filter((question) => !answered.has(question.id)).length;
     return { remaining, answers: [...pending.answers] };
   }
 
@@ -379,9 +311,7 @@ export class UserInputExchange {
     return [...this.pending.values()].map((pending) => ({
       userInputId: pending.userInputId,
       turnId: pending.stage.params.turnId,
-      ...(pending.stage.params.toolName
-        ? { toolName: pending.stage.params.toolName }
-        : {}),
+      ...(pending.stage.params.toolName ? { toolName: pending.stage.params.toolName } : {}),
       questions: pending.stage.params.questions,
       answeredQuestionIds: pending.answers.map((answer) => answer.questionId),
       answers: [...pending.answers],
@@ -392,10 +322,7 @@ export class UserInputExchange {
     const pending = this.pending.get(userInputId);
     if (!pending) return;
     this.clear(userInputId);
-    pending.stage.resolve({
-      timedOut: true as const,
-      params: pending.stage.params,
-    });
+    pending.stage.resolve({ timedOut: true as const, params: pending.stage.params });
   }
 
   private clear(userInputId: string): void {

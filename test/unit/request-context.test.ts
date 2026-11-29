@@ -30,9 +30,7 @@ describe("request context", () => {
       headers,
     };
 
-    expect(
-      addRequestContextHeaders(headers, request, "/workspace/project"),
-    ).toBe(true);
+    expect(addRequestContextHeaders(headers, request, "/workspace/project")).toBe(true);
     expect(headers.authorization).toBe("untouched");
     const context = readRequestContext({ headers }, index);
     expect(context).toMatchObject({
@@ -42,27 +40,19 @@ describe("request context", () => {
       modelID: modelId,
       providerID: "muse",
       variant: "max",
-      museSelection: {
-        providerId: "meta",
-        profileId: "tbh",
-        modelId: "muse-wonder-1.0",
-      },
+      museSelection: { providerId: "meta", profileId: "tbh", modelId: "muse-wonder-1.0" },
       effort: "max",
     });
   });
 
   test("context.doesNotMutateHeadersForOtherProviders", () => {
     const headers: Record<string, string> = { "x-existing": "kept" };
-    const handled = addRequestContextHeaders(
+    const handled = addRequestContextHeaders(headers, {
+      sessionID: "ses_other",
+      kind: "primary",
+      model: { id: "model", providerID: "openai" },
       headers,
-      {
-        sessionID: "ses_other",
-        kind: "primary",
-        model: { id: "model", providerID: "openai" },
-        headers,
-      },
-      "/workspace",
-    );
+    }, "/workspace");
 
     expect(handled).toBe(false);
     expect(headers).toEqual({ "x-existing": "kept" });
@@ -70,11 +60,7 @@ describe("request context", () => {
 
   test("context.returnsErrorsInsteadOfGuessingMissingMetadata", () => {
     const result = readRequestContext({ headers: undefined }, index);
-    expect(result).toMatchObject({
-      type: "context-error",
-      code: "missing",
-      field: "headers",
-    });
+    expect(result).toMatchObject({ type: "context-error", code: "missing", field: "headers" });
   });
 
   test("context.rejectsUnknownModelAndUnadvertisedVariant", () => {
@@ -85,18 +71,10 @@ describe("request context", () => {
       [MUSE_CONTEXT_HEADERS.modelID]: "not-in-catalog",
       [MUSE_CONTEXT_HEADERS.providerID]: "muse",
     };
-    expect(
-      readRequestContext({ headers: unknownHeaders }, index),
-    ).toMatchObject({ code: "unknown-model" });
+    expect(readRequestContext({ headers: unknownHeaders }, index)).toMatchObject({ code: "unknown-model" });
 
-    const variantHeaders = {
-      ...unknownHeaders,
-      [MUSE_CONTEXT_HEADERS.modelID]: modelId,
-      [MUSE_CONTEXT_HEADERS.variant]: "ultra",
-    };
-    expect(
-      readRequestContext({ headers: variantHeaders }, index),
-    ).toMatchObject({ code: "unsupported-variant" });
+    const variantHeaders = { ...unknownHeaders, [MUSE_CONTEXT_HEADERS.modelID]: modelId, [MUSE_CONTEXT_HEADERS.variant]: "ultra" };
+    expect(readRequestContext({ headers: variantHeaders }, index)).toMatchObject({ code: "unsupported-variant" });
   });
 
   test("context.resolvesOpenCodeDefaultVariantToModelDefaultEffort", () => {
@@ -124,8 +102,7 @@ describe("request context", () => {
     // the Muse row declares no defaultReasoningEffort, the turn runs on Muse's
     // own default effort instead of failing the OpenCode request loop.
     const noDefault: MuseModelSelection = { ...selection };
-    delete (noDefault as { defaultReasoningEffort?: string })
-      .defaultReasoningEffort;
+    delete (noDefault as { defaultReasoningEffort?: string }).defaultReasoningEffort;
     const centeredIndex = new Map([[modelId, noDefault]]);
     const headers = {
       [MUSE_CONTEXT_HEADERS.sessionID]: "ses_default",
@@ -151,14 +128,8 @@ describe("request context", () => {
       [MUSE_CONTEXT_HEADERS.modelID]: modelId,
       [MUSE_CONTEXT_HEADERS.providerID]: "muse",
     });
-    const first = readRequestContext(
-      { headers: makeHeaders("ses_a", "title") },
-      index,
-    );
-    const second = readRequestContext(
-      { headers: makeHeaders("ses_b", "compaction") },
-      index,
-    );
+    const first = readRequestContext({ headers: makeHeaders("ses_a", "title") }, index);
+    const second = readRequestContext({ headers: makeHeaders("ses_b", "compaction") }, index);
 
     expect(first).toMatchObject({ sessionID: "ses_a", kind: "title" });
     expect(second).toMatchObject({ sessionID: "ses_b", kind: "compaction" });

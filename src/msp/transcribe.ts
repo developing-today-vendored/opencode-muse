@@ -19,17 +19,12 @@ export function transcribeTimeoutMs(durationMs?: number): number {
   return Math.max(TRANSCRIBE_BASE_TIMEOUT_MS, Math.ceil(durationMs * 3));
 }
 
-export type TranscribeFailureCode =
-  "transcription-failed" | "transcription-timeout" | "no-speech-heard";
+export type TranscribeFailureCode = "transcription-failed" | "transcription-timeout" | "no-speech-heard";
 
-export type TranscribeOutcome =
-  { ok: true; transcript: string } | { ok: false; code: TranscribeFailureCode };
+export type TranscribeOutcome = { ok: true; transcript: string } | { ok: false; code: TranscribeFailureCode };
 
 /** Sealed seam: prompt extraction calls this, never the CLI directly. */
-export type TranscribeAudio = (
-  bytes: Uint8Array,
-  mediaType: string,
-) => Promise<TranscribeOutcome>;
+export type TranscribeAudio = (bytes: Uint8Array, mediaType: string) => Promise<TranscribeOutcome>;
 
 export interface TranscribeSpawnResult {
   exit: number | null;
@@ -80,34 +75,18 @@ export function wavDurationMs(bytes: Uint8Array): number | undefined {
   if (bytes.byteLength < 44) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (offset: number) =>
-    String.fromCharCode(
-      bytes[offset]!,
-      bytes[offset + 1]!,
-      bytes[offset + 2]!,
-      bytes[offset + 3]!,
-    );
-  if (
-    tag(0) !== "RIFF" ||
-    tag(8) !== "WAVE" ||
-    tag(12) !== "fmt " ||
-    tag(36) !== "data"
-  )
-    return undefined;
+    String.fromCharCode(bytes[offset]!, bytes[offset + 1]!, bytes[offset + 2]!, bytes[offset + 3]!);
+  if (tag(0) !== "RIFF" || tag(8) !== "WAVE" || tag(12) !== "fmt " || tag(36) !== "data") return undefined;
   const channels = view.getUint16(22, true);
   const sampleRate = view.getUint32(24, true);
   const bitsPerSample = view.getUint16(34, true);
   const dataSize = view.getUint32(40, true);
-  if (channels === 0 || sampleRate === 0 || bitsPerSample === 0)
-    return undefined;
+  if (channels === 0 || sampleRate === 0 || bitsPerSample === 0) return undefined;
   const bytesPerSecond = (sampleRate * channels * bitsPerSample) / 8;
   return Math.round((dataSize / bytesPerSecond) * 1000);
 }
 
-function defaultSpawn(
-  museBin: string,
-  clipPath: string,
-  timeoutMs: number,
-): Promise<TranscribeSpawnResult> {
+function defaultSpawn(museBin: string, clipPath: string, timeoutMs: number): Promise<TranscribeSpawnResult> {
   return new Promise((resolve) => {
     // The deadline is enforced by the timer below (not the spawn `timeout`
     // option) so a kill is always recorded as a timeout, never as a bare
@@ -137,37 +116,25 @@ function defaultSpawn(
   });
 }
 
-export function createCliTranscriber(
-  options: CliTranscriberOptions = {},
-): TranscribeAudio {
+export function createCliTranscriber(options: CliTranscriberOptions = {}): TranscribeAudio {
   const museBin = options.museBin ?? "muse";
   const run = options.spawn ?? defaultSpawn;
   return async (bytes, mediaType) => {
-    const directory = await mkdtemp(
-      join(tmpdir(), "opencode-muse-transcribe-"),
-    );
+    const directory = await mkdtemp(join(tmpdir(), "opencode-muse-transcribe-"));
     try {
-      const clipPath = join(
-        directory,
-        `clip${clipExtension(mediaType.toLowerCase())}`,
-      );
+      const clipPath = join(directory, `clip${clipExtension(mediaType.toLowerCase())}`);
       await writeFile(clipPath, bytes);
-      const timeoutMs =
-        options.timeoutMs ?? transcribeTimeoutMs(wavDurationMs(bytes));
+      const timeoutMs = options.timeoutMs ?? transcribeTimeoutMs(wavDurationMs(bytes));
       // The deadline is enforced here, not in the spawn: a custom runner
       // may ignore timeoutMs, and only this race guarantees termination.
       let fireTimeout: () => void = () => {};
       const timeoutPromise = new Promise<TranscribeSpawnResult>((resolve) => {
-        fireTimeout = () =>
-          resolve({ exit: null, stdout: "", stderr: "", timedOut: true });
+        fireTimeout = () => resolve({ exit: null, stdout: "", stderr: "", timedOut: true });
       });
       const timer = setTimeout(fireTimeout, timeoutMs);
       let result: TranscribeSpawnResult;
       try {
-        result = await Promise.race([
-          run(museBin, clipPath, timeoutMs),
-          timeoutPromise,
-        ]);
+        result = await Promise.race([run(museBin, clipPath, timeoutMs), timeoutPromise]);
       } catch {
         clearTimeout(timer);
         return { ok: false, code: "transcription-failed" };
@@ -176,9 +143,7 @@ export function createCliTranscriber(
       if (result.timedOut) return { ok: false, code: "transcription-timeout" };
       if (result.exit === 0) {
         const transcript = result.stdout.trim();
-        return transcript
-          ? { ok: true, transcript }
-          : { ok: false, code: "no-speech-heard" };
+        return transcript ? { ok: true, transcript } : { ok: false, code: "no-speech-heard" };
       }
       // Observed: exit 3 on unreadable input, exit 7 on wordless audio.
       if (result.exit === 7) return { ok: false, code: "no-speech-heard" };

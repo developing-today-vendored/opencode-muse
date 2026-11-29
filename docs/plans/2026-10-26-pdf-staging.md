@@ -32,7 +32,7 @@ session workspace, never bare `/tmp`.
    not enforcement).
 2. The turn carries a bridge-authored text part, e.g.
    `[Attached PDF saved to <path> (<bytes> bytes): read it with your
-tools if needed]` — declared provenance, never merged into
+   tools if needed]` — declared provenance, never merged into
    user-typed prose.
 3. The agent reads on demand, including across follow-up turns; the
    file persists for the session so multi-turn references keep

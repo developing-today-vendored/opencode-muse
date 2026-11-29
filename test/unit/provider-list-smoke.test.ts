@@ -13,7 +13,7 @@ function runProviderListProbe(modelRows: string[]) {
   const fakeOpenCode = join(binDirectory, "opencode");
   writeFileSync(
     fakeOpenCode,
-    "#!/bin/sh\nprintf '%s\\n' \"$MUSE_TEST_MODEL_ROWS\"\n",
+    '#!/bin/sh\nprintf \'%s\\n\' "$MUSE_TEST_MODEL_ROWS"\n',
   );
   chmodSync(fakeOpenCode, 0o755);
 
@@ -43,9 +43,7 @@ test("provider-list smoke rejects OpenRouter Muse model rows without the Muse pr
 });
 
 test("provider-list smoke accepts rows from the Muse provider", () => {
-  const result = runProviderListProbe([
-    "muse/muse-profile-tbh-model-muse-spark-1.3",
-  ]);
+  const result = runProviderListProbe(["muse/muse-profile-tbh-model-muse-spark-1.3"]);
 
   expect(result.status).toBe(0);
 });

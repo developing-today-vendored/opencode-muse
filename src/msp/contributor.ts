@@ -36,9 +36,7 @@ export function resolveContributorMode(raw: unknown): ContributorMode {
 }
 
 /** The per-process serve flag pair for the resolved lane. */
-export function contributorServeArgs(
-  mode: ContributorMode,
-): [string, ContributorMode] {
+export function contributorServeArgs(mode: ContributorMode): [string, ContributorMode] {
   return ["--contributor-mode", mode];
 }
 
@@ -47,10 +45,7 @@ export function contributorServeArgs(
  * host (which bills turns) and the short-lived catalog host (model/list is
  * unbilled) never diverge on the requested lane.
  */
-export function baseServeArgs(
-  providerId: string,
-  mode: ContributorMode,
-): string[] {
+export function baseServeArgs(providerId: string, mode: ContributorMode): string[] {
   return ["serve", "--provider", providerId, ...contributorServeArgs(mode)];
 }
 
@@ -58,15 +53,10 @@ export interface ServeHelpResult {
   stdout: string;
 }
 
-export type ServeHelpRunner = (
-  museBin: string,
-) => ServeHelpResult | Promise<ServeHelpResult>;
+export type ServeHelpRunner = (museBin: string) => ServeHelpResult | Promise<ServeHelpResult>;
 
 function defaultServeHelpRunner(museBin: string): ServeHelpResult {
-  const result = spawnSync(museBin, ["serve", "--help"], {
-    encoding: "utf8",
-    timeout: 15_000,
-  });
+  const result = spawnSync(museBin, ["serve", "--help"], { encoding: "utf8", timeout: 15_000 });
   return { stdout: typeof result.stdout === "string" ? result.stdout : "" };
 }
 
@@ -99,9 +89,7 @@ export async function assertContributorFlagSupported(
  * OpenAI-compatible provider. Presence-checked only; the key value is never
  * read, logged, or transmitted.
  */
-export function paygBillingNotice(
-  env: Record<string, string | undefined> | undefined = process.env,
-): string | undefined {
+export function paygBillingNotice(env: Record<string, string | undefined> | undefined = process.env): string | undefined {
   if (env?.META_API_KEY === undefined) return undefined;
   return "opencode-muse is subscription-only and META_API_KEY is set: for pay-as-you-go billing use OpenCode's official OpenAI-compatible provider (metamate) instead of this plugin.";
 }

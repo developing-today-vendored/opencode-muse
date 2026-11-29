@@ -7,9 +7,7 @@ export interface FakeRpcRequest {
   params?: Record<string, unknown>;
 }
 
-export type FakeRpcHandler = (
-  request: FakeRpcRequest,
-) => Promise<Record<string, unknown>> | Record<string, unknown>;
+export type FakeRpcHandler = (request: FakeRpcRequest) => Promise<Record<string, unknown>> | Record<string, unknown>;
 
 class AsyncQueue<T> implements AsyncIterable<T>, AsyncIterator<T> {
   private readonly values: T[] = [];
@@ -35,8 +33,7 @@ class AsyncQueue<T> implements AsyncIterable<T>, AsyncIterator<T> {
 
   end(): void {
     this.ended = true;
-    for (const reader of this.readers.splice(0))
-      reader({ value: undefined, done: true });
+    for (const reader of this.readers.splice(0)) reader({ value: undefined, done: true });
   }
 }
 
@@ -83,10 +80,7 @@ export class FakeMspTransport implements DuplexTransport {
       this.deliver({
         jsonrpc: "2.0",
         id: request.id,
-        error: {
-          code: -32603,
-          message: error instanceof Error ? error.message : "fake error",
-        },
+        error: { code: -32603, message: error instanceof Error ? error.message : "fake error" },
       });
     }
   }
@@ -103,10 +97,7 @@ export class FakeMspTransport implements DuplexTransport {
     this.deliver({ jsonrpc: "2.0", method, ...(params ? { params } : {}) });
   }
 
-  async waitForRequest(
-    predicate: (request: FakeRpcRequest) => boolean,
-    timeoutMs = 1_000,
-  ): Promise<FakeRpcRequest> {
+  async waitForRequest(predicate: (request: FakeRpcRequest) => boolean, timeoutMs = 1_000): Promise<FakeRpcRequest> {
     const existing = this.requests.find(predicate);
     if (existing) return existing;
     return new Promise((resolve, reject) => {

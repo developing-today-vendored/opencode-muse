@@ -11,9 +11,7 @@ afterEach(async () => {
 });
 
 function clientWith(transport = new FakeMspTransport()) {
-  const client = new MspClient(new Connection(transport), {
-    commandTimeoutMs: 250,
-  });
+  const client = new MspClient(new Connection(transport), { commandTimeoutMs: 250 });
   activeClients.push(client);
   return { client, transport };
 }
@@ -29,9 +27,7 @@ describe("MspClient", () => {
       input: [{ type: "text", text: "probe" }],
     });
 
-    const request = transport.requests.find(
-      (item) => item.method === "turn/start",
-    );
+    const request = transport.requests.find((item) => item.method === "turn/start");
     expect(request?.params?.commandId).toBe(commandId);
     expect(result).toEqual({});
   });
@@ -39,53 +35,30 @@ describe("MspClient", () => {
   test("mspClient.sanitizesCommandIdPayloadMismatchErrors", async () => {
     const { client, transport } = clientWith();
     const commandId = "018f4f17-9c2a-7c1a-a0fd-67a19db5c020";
-    await client.command("turn/start", {
+    await client.command("turn/start", { commandId, sessionId: "ses_probe", input: [{ type: "text", text: "first" }] });
+
+    await expect(client.command("turn/start", {
       commandId,
       sessionId: "ses_probe",
-      input: [{ type: "text", text: "first" }],
-    });
-
-    await expect(
-      client.command("turn/start", {
-        commandId,
-        sessionId: "ses_probe",
-        input: [{ type: "text", text: "different" }],
-      }),
-    ).rejects.toBeInstanceOf(MspProtocolError);
-    expect(
-      transport.requests.filter((request) => request.method === "turn/start"),
-    ).toHaveLength(1);
+      input: [{ type: "text", text: "different" }],
+    })).rejects.toBeInstanceOf(MspProtocolError);
+    expect(transport.requests.filter((request) => request.method === "turn/start")).toHaveLength(1);
   });
 
   test("mspClient.replaysAfterCursorAndFiltersNotificationsBySession", async () => {
-    const { client, transport } = clientWith(
-      new FakeMspTransport((request) =>
-        request.method === "view/subscribe" ? { viewCursor: "head" } : {},
-      ),
-    );
-    const iterator = client
-      .subscribe("ses_a", "cursor-1")
-      [Symbol.asyncIterator]();
+    const { client, transport } = clientWith(new FakeMspTransport((request) =>
+      request.method === "view/subscribe" ? { viewCursor: "head" } : {},
+    ));
+    const iterator = client.subscribe("ses_a", "cursor-1")[Symbol.asyncIterator]();
     const first = iterator.next();
-    await transport.waitForRequest(
-      (request) => request.method === "view/subscribe",
-    );
-    transport.notify("future/additiveEvent", {
-      sessionId: "ses_other",
-      value: 1,
-    });
+    await transport.waitForRequest((request) => request.method === "view/subscribe");
+    transport.notify("future/additiveEvent", { sessionId: "ses_other", value: 1 });
     transport.notify("future/additiveEvent", { sessionId: "ses_a", value: 2 });
-    transport.notify("turn/completed", {
-      sessionId: "ses_a",
-      turnId: "turn-1",
-    });
+    transport.notify("turn/completed", { sessionId: "ses_a", turnId: "turn-1" });
 
     const event = await first;
     const next = await iterator.next();
-    expect(
-      transport.requests.find((request) => request.method === "view/subscribe")
-        ?.params,
-    ).toEqual({
+    expect(transport.requests.find((request) => request.method === "view/subscribe")?.params).toEqual({
       sessionId: "ses_a",
       after: "cursor-1",
     });
@@ -105,18 +78,14 @@ describe("MspClient", () => {
     transport.notify("turn/started", { sessionId: "ses_a", turnId: "turn-1" });
 
     expect((await next).value?.method).toBe("turn/started");
-    expect(
-      transport.requests.some((request) => request.method === "view/subscribe"),
-    ).toBe(false);
+    expect(transport.requests.some((request) => request.method === "view/subscribe")).toBe(false);
     await iterator.return?.();
   });
 
   test("mspClient.abortStopsOnlyThatSubscription", async () => {
     const { client, transport } = clientWith();
     const abort = new AbortController();
-    const iterator = client
-      .subscribe("ses_a", undefined, abort.signal)
-      [Symbol.asyncIterator]();
+    const iterator = client.subscribe("ses_a", undefined, abort.signal)[Symbol.asyncIterator]();
     const pending = iterator.next();
     abort.abort();
 
@@ -133,9 +102,7 @@ describe("MspClient", () => {
     expect(client.protocolFailure).toBeInstanceOf(MspProtocolError);
     expect(client.protocolFailure?.message).not.toContain("do-not-log");
     expect(client.isClosed).toBe(true);
-    await expect(
-      client.subscribe("ses_a")[Symbol.asyncIterator]().next(),
-    ).rejects.toBeInstanceOf(MspProtocolError);
+    await expect(client.subscribe("ses_a")[Symbol.asyncIterator]().next()).rejects.toBeInstanceOf(MspProtocolError);
   });
 
   test("mspClient.reusesTypedCommandIdsForSessionLifecycleCommands", async () => {
@@ -149,27 +116,19 @@ describe("MspClient", () => {
       });
     }
 
-    expect(
-      transport.requests
-        .filter((request) => methods.includes(request.method))
-        .map((request) => request.params?.commandId),
-    ).toEqual([
-      "018f4f17-9c2a-7c1a-a0fd-67a19db5c000",
-      "018f4f17-9c2a-7c1a-a0fd-67a19db5c001",
-      "018f4f17-9c2a-7c1a-a0fd-67a19db5c002",
-    ]);
+    expect(transport.requests.filter((request) => methods.includes(request.method)).map((request) => request.params?.commandId))
+      .toEqual([
+        "018f4f17-9c2a-7c1a-a0fd-67a19db5c000",
+        "018f4f17-9c2a-7c1a-a0fd-67a19db5c001",
+        "018f4f17-9c2a-7c1a-a0fd-67a19db5c002",
+      ]);
   });
 
   test("mspClient.rejectsMissingOrNonStringCommandIdsBeforeSending", async () => {
     const { client, transport } = clientWith();
-    await expect(
-      client.command("turn/start", { commandId: 42 } as unknown as {
-        commandId: string;
-      } & Record<string, unknown>),
-    ).rejects.toBeInstanceOf(MspProtocolError);
-    expect(
-      transport.requests.some((request) => request.method === "turn/start"),
-    ).toBe(false);
+    await expect(client.command("turn/start", { commandId: 42 } as unknown as { commandId: string } & Record<string, unknown>))
+      .rejects.toBeInstanceOf(MspProtocolError);
+    expect(transport.requests.some((request) => request.method === "turn/start")).toBe(false);
   });
 
   test("mspClient.closeSanitizesUnderlyingTransportErrors", async () => {
@@ -179,16 +138,11 @@ describe("MspClient", () => {
       mintCommandId: () => "018f4f17-9c2a-7c1a-a0fd-67a19db5c025",
       onNotification() {},
       onProtocolError() {},
-      async close() {
-        throw new Error("credential-looking-value");
-      },
+      async close() { throw new Error("credential-looking-value"); },
     };
     const client = new MspClient(connection);
 
-    const error = await client.close().then(
-      () => undefined,
-      (reason: unknown) => reason,
-    );
+    const error = await client.close().then(() => undefined, (reason: unknown) => reason);
     expect(error).toBeInstanceOf(MspTransportError);
     expect((error as Error).message).not.toContain("credential-looking-value");
   });

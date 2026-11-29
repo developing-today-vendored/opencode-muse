@@ -28,5 +28,4 @@ export interface ContextError {
   field: string;
 }
 
-export type MuseErrorKind =
-  "credentials" | "billing" | "unsupported" | "protocol" | "unknown";
+export type MuseErrorKind = "credentials" | "billing" | "unsupported" | "protocol" | "unknown";

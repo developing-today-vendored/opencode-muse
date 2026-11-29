@@ -67,7 +67,7 @@ True under every configuration until slice 2 lands: all turns bill Standard.
 - **No-entitlement failure:** if the account lacks Contributor access, flagged
   turns must surface a clear error. Silent fallback to Standard billing is the
   same trap in reverse and is forbidden.
-- **Wording trap:** any UI/log may only claim the _requested_ lane (from our
+- **Wording trap:** any UI/log may only claim the *requested* lane (from our
   spawn args), never a server-confirmed lane — Meta exposes no lane signal
   (#102 dependency). Only `muse usage` percentages count as billing evidence.
 

@@ -55,7 +55,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 1: Pin the runtime and protocol contract
 
 **Files:**
-
 - Create: `docs/compatibility.md`
 - No product code in this task.
 
@@ -72,7 +71,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 2: Probe OpenCode request correlation (hard stop gate)
 
 **Files:**
-
 - Create: `test/probes/correlation-plugin.js`
 - Create: `test/probes/correlation-run.sh`
 - Update: `docs/compatibility.md`
@@ -91,7 +89,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 3: Create the TypeScript plugin scaffold and test harness
 
 **Files:**
-
 - Create: `package.json`, lockfile, `tsconfig.json`
 - Create: `src/index.ts`, `src/types.ts`
 - Create: `test/run.ts`, `test/helpers.ts`
@@ -109,7 +106,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 4: Probe Muse session durability and event recovery (hard stop gate)
 
 **Files:**
-
 - Create: `test/probes/msp-lifecycle.ts`
 - Update: `docs/compatibility.md`
 
@@ -133,7 +129,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 5: Probe OpenChamber UI and approval feasibility
 
 **Files:**
-
 - Create: `test/probes/openchamber-ui.md`
 - Update: `docs/compatibility.md`
 
@@ -150,7 +145,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 6: Build the fake MSP host and protocol adapter
 
 **Files:**
-
 - Create: `src/msp/client.ts`, `src/msp/host.ts`, `src/errors.ts`
 - Create: `test/unit/msp-client.test.ts`, `test/unit/msp-host.test.ts`, `test/helpers/fake-msp.ts`
 
@@ -165,7 +159,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 7: Implement durable session registry and workspace lock
 
 **Files:**
-
 - Create: `src/session/registry.ts`, `src/session/workspace-lock.ts`
 - Create: `test/unit/session-registry.test.ts`, `test/unit/workspace-lock.test.ts`
 
@@ -180,7 +173,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 8: Register the provider and resilient catalog
 
 **Files:**
-
 - Create: `src/provider.ts`, `src/catalog.ts`
 - Create: `test/unit/catalog.test.ts`, `test/integration/provider-registration.test.ts`
 - Modify: `src/index.ts`
@@ -198,7 +190,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 9: Implement request context, input validation, and selection routing
 
 **Files:**
-
 - Create: `src/model/context.ts`, `src/model/prompt.ts`, `src/model/agent-context.ts`
 - Create: `test/unit/request-context.test.ts`, `test/unit/prompt.test.ts`, `test/unit/agent-context.test.ts`
 
@@ -215,7 +206,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 10: Implement LanguageModelV3 streaming and generation
 
 **Files:**
-
 - Create: `src/model/language-model.ts`, `src/model/stream.ts`
 - Create: `src/session/manager.ts`, `test/unit/session-manager.test.ts`
 - Create: `test/unit/language-model.test.ts`, `test/unit/stream-mapping.test.ts`, `test/integration/turn-bridge.test.ts`
@@ -236,7 +226,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 11: Add local title, compaction, and history lineage
 
 **Files:**
-
 - Create: `src/model/meta.ts`, `src/session/fingerprint.ts`
 - Modify: `src/model/prompt.ts`, `src/model/language-model.ts`, `src/session/registry.ts`, `src/session/manager.ts`, `src/provider.ts`
 - Create: `test/unit/meta-request.test.ts`, `test/unit/fingerprint.test.ts`
@@ -254,7 +243,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 12: Add Muse session lifecycle, restart recovery, and rewind
 
 **Files:**
-
 - Create: `test/integration/session-recovery.test.ts`, `test/integration/rewind-fork.test.ts`
 - Modify: `src/session/manager.ts`, `src/session/registry.ts`, `src/msp/client.ts`
 
@@ -278,7 +266,7 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 - [x] Keep the LanguageModelV3 bridge from emitting OpenCode tool calls. Narration and native file diffs remain unavailable pending a UI/runtime presentation gate.
 - [x] Do not run a live approval PAYG probe because the UI gate failed; Contributor mode is unchanged.
 
-**2026-10-24 addendum:** Re-inspection for #22 found the piece missing from the v1 gate analysis: OpenChamber's UI is generic (once/always/reject plus typed forms) and the plugin SDK exposes `permission.create` as ask-and-await. The v1 gate failed on _displaying_ dynamic Muse choices; the #22 design never displays them — verdicts map onto offered choices, satisfying the exact-choice rule differently. The approval slice proceeds under #22 with sessions on `approvalMode: "onRequest"`; the forms slice (`userInput` → form request) remains pending.
+**2026-10-24 addendum:** Re-inspection for #22 found the piece missing from the v1 gate analysis: OpenChamber's UI is generic (once/always/reject plus typed forms) and the plugin SDK exposes `permission.create` as ask-and-await. The v1 gate failed on *displaying* dynamic Muse choices; the #22 design never displays them — verdicts map onto offered choices, satisfying the exact-choice rule differently. The approval slice proceeds under #22 with sessions on `approvalMode: "onRequest"`; the forms slice (`userInput` → form request) remains pending.
 
 ### Task 14: Add safe auth UX and OpenChamber integration fallback
 
@@ -292,7 +280,6 @@ Create focused modules; adjust names only to match actual pinned SDK exports, an
 ### Task 15: Final end-to-end gates and packaging
 
 **Files:**
-
 - Modify: `README.md`, `docs/compatibility.md`
 - Modify: `package.json`, publish files only as required by build output.
 - Create: `test/integration/e2e-payg.test.ts`

@@ -44,25 +44,12 @@ import {
   RegistryWorkspaceMismatchError,
   WorkspaceBusyError,
 } from "../errors.js";
-import type {
-  PendingCommandRecord,
-  SessionRegistry,
-  SessionRegistryEntry,
-} from "./registry.js";
+import type { PendingCommandRecord, SessionRegistry, SessionRegistryEntry } from "./registry.js";
 import type { LockLease, WorkspaceLock } from "./workspace-lock.js";
 import type { MuseTurnSession } from "../model/language-model.js";
 import type { AgentContextResult } from "../model/agent-context.js";
 
-export interface MuseSessionHost extends Pick<
-  MspHost,
-  | "command"
-  | "request"
-  | "subscribe"
-  | "mintCommandId"
-  | "close"
-  | "approvals"
-  | "userInput"
-> {
+export interface MuseSessionHost extends Pick<MspHost, "command" | "request" | "subscribe" | "mintCommandId" | "close" | "approvals" | "userInput"> {
   initializeResult: Record<string, unknown>;
 }
 
@@ -73,12 +60,7 @@ export interface MuseSessionManagerOptions {
   museBin?: string;
   /** Requested billing lane; defaults to "on" (matches the Muse TUI). */
   contributorMode?: ContributorMode;
-  createHost?(options: {
-    museBin?: string;
-    cwd: string;
-    args: readonly string[];
-    capabilities?: Parameters<MspHandshake["initialize"]>[0]["capabilities"];
-  }): Promise<MuseSessionHost>;
+  createHost?(options: { museBin?: string; cwd: string; args: readonly string[]; capabilities?: Parameters<MspHandshake["initialize"]>[0]["capabilities"] }): Promise<MuseSessionHost>;
   videoChunkBytes?: number;
   /** Worktree lifecycle seam (#34); defaults to git. */
   worktreeVcs?: WorktreeVcs;
@@ -96,11 +78,7 @@ interface ManagedBinding extends Omit<MuseTurnSession, "host"> {
   activeTurnId?: string;
   /** Set when the next call must attach to this parked Muse turn. */
   joinParkedTurnId?: string;
-  currentSelection: {
-    providerId: string;
-    modelId: string;
-    profileId: string | null;
-  };
+  currentSelection: { providerId: string; modelId: string; profileId: string | null };
   lease?: LockLease;
 }
 
@@ -110,9 +88,7 @@ function canonicalWorkspacePath(directory: string): string {
 }
 
 export function workspaceFingerprint(directory: string): string {
-  return createHash("sha256")
-    .update(canonicalWorkspacePath(directory))
-    .digest("hex");
+  return createHash("sha256").update(canonicalWorkspacePath(directory)).digest("hex");
 }
 
 function sessionIdFrom(result: Record<string, unknown>): string | undefined {
@@ -124,11 +100,7 @@ function cursorFrom(result: Record<string, unknown>): string | undefined {
   return typeof result.viewCursor === "string" ? result.viewCursor : undefined;
 }
 
-function modelSelection(context: RequestContext): {
-  providerId: string;
-  modelId: string;
-  profileId: string | null;
-} {
+function modelSelection(context: RequestContext): { providerId: string; modelId: string; profileId: string | null } {
   return {
     providerId: context.museSelection.providerId,
     modelId: context.museSelection.modelId,
@@ -140,56 +112,42 @@ function selectionMatches(
   entry: Pick<SessionRegistryEntry, "providerId" | "modelId" | "profileId">,
   selected: { providerId: string; modelId: string; profileId: string | null },
 ): boolean {
-  return (
-    entry.providerId === selected.providerId &&
-    entry.modelId === selected.modelId &&
-    (entry.profileId ?? null) === selected.profileId
-  );
+  return entry.providerId === selected.providerId
+    && entry.modelId === selected.modelId
+    && (entry.profileId ?? null) === selected.profileId;
 }
 
 export class MuseSessionManager {
   private readonly bindings = new Map<string, ManagedBinding>();
   private readonly contextBySession = new Map<string, AgentContextResult>();
   private readonly contributorMode: ContributorMode;
-  private readonly createHost: NonNullable<
-    MuseSessionManagerOptions["createHost"]
-  >;
+  private readonly createHost: NonNullable<MuseSessionManagerOptions["createHost"]>;
   private readonly worktreeVcs: WorktreeVcs;
   private closed = false;
 
   constructor(private readonly options: MuseSessionManagerOptions) {
     this.contributorMode = options.contributorMode ?? "on";
     this.worktreeVcs = options.worktreeVcs ?? defaultWorktreeVcs;
-    this.createHost =
-      options.createHost ??
-      (async ({ museBin, cwd, args, capabilities }) =>
-        MspHost.start({
-          museBin,
-          cwd,
-          args,
-          capabilities,
-          startupTimeoutMs: 20_000,
-          commandTimeoutMs: 30_000,
-          requestTimeoutMs: 20_000,
-        }) as Promise<MuseSessionHost>);
+    this.createHost = options.createHost ?? (async ({ museBin, cwd, args, capabilities }) => MspHost.start({
+      museBin,
+      cwd,
+      args,
+      capabilities,
+      startupTimeoutMs: 20_000,
+      commandTimeoutMs: 30_000,
+      requestTimeoutMs: 20_000,
+    }) as Promise<MuseSessionHost>);
   }
 
-  setContextForSession(
-    openCodeSessionId: string,
-    context: AgentContextResult,
-  ): void {
+  setContextForSession(openCodeSessionId: string, context: AgentContextResult): void {
     this.contextBySession.set(openCodeSessionId, {
       supported: context.supported,
       fragments: context.fragments.map((fragment) => ({ ...fragment })),
     });
     const binding = this.bindings.get(openCodeSessionId);
     if (binding) {
-      binding.contextAllowlist = context.supported
-        ? context.fragments.map((fragment) => ({ ...fragment }))
-        : [];
-      binding.contextError = context.supported
-        ? undefined
-        : "agent-instructions-unrepresentable";
+      binding.contextAllowlist = context.supported ? context.fragments.map((fragment) => ({ ...fragment })) : [];
+      binding.contextError = context.supported ? undefined : "agent-instructions-unrepresentable";
     }
   }
 
@@ -198,16 +156,12 @@ export class MuseSessionManager {
     options?: { verdictConsumed?: boolean },
   ): Promise<MuseTurnSession> {
     if (this.closed) throw new MuseUnsupportedRequestError("plugin-closed");
-    if (context.kind !== "primary")
-      throw new MuseUnsupportedRequestError(context.kind);
+    if (context.kind !== "primary") throw new MuseUnsupportedRequestError(context.kind);
     const canonicalDirectory = canonicalWorkspacePath(context.directory);
     const fingerprint = workspaceFingerprint(canonicalDirectory);
     const selected = modelSelection(context);
     const existingBinding = this.bindings.get(context.sessionID);
-    if (
-      existingBinding &&
-      existingBinding.workspaceFingerprint !== fingerprint
-    ) {
+    if (existingBinding && existingBinding.workspaceFingerprint !== fingerprint) {
       throw new RegistryWorkspaceMismatchError();
     }
 
@@ -224,32 +178,17 @@ export class MuseSessionManager {
       // handoff flag tells it to detach without releasing.
       return existingBinding;
     }
-    if (
-      existingBinding &&
-      existingBinding.host.approvals.pendingApprovalIds().length > 0
-    ) {
+    if (existingBinding && existingBinding.host.approvals.pendingApprovalIds().length > 0) {
       throw new MuseApprovalPendingError();
     }
 
-    const lease = await this.options.workspaceLock.acquire(
-      fingerprint,
-      context.sessionID,
-    );
+    const lease = await this.options.workspaceLock.acquire(fingerprint, context.sessionID);
     let host: MuseSessionHost | undefined;
     try {
-      const stored = await this.options.registry.get(
-        context.sessionID,
-        fingerprint,
-      );
-      const poisoned =
-        stored !== undefined &&
-        (Object.keys(stored.pendingCommands).length > 0 ||
-          stored.activeTurnId !== undefined);
-      if (
-        stored &&
-        poisoned &&
-        !this.turnLifecycleOwns(stored, existingBinding)
-      ) {
+      const stored = await this.options.registry.get(context.sessionID, fingerprint);
+      const poisoned = stored !== undefined
+        && (Object.keys(stored.pendingCommands).length > 0 || stored.activeTurnId !== undefined);
+      if (stored && poisoned && !this.turnLifecycleOwns(stored, existingBinding)) {
         // Nothing alive owns the stuck turn (fresh process after a crash,
         // or a failed non-turn command like setModel): fail closed with the
         // choice attached. A live turn — accepted, or a turn/start awaiting
@@ -257,9 +196,7 @@ export class MuseSessionManager {
         // timeouts, server-side queuing), never to recovery.
         const block = describeRecoveryBlock(stored);
         throw new MuseRecoveryChoiceRequiredError(
-          block
-            ? this.recoveryRefusalText(block)
-            : "stuck turn with no recorded detail",
+          block ? this.recoveryRefusalText(block) : "stuck turn with no recorded detail",
         );
       }
 
@@ -279,18 +216,13 @@ export class MuseSessionManager {
       host = await this.createHost({
         museBin: this.options.museBin,
         cwd: canonicalDirectory,
-        args: baseServeArgs(
-          stored?.providerId ?? selected.providerId,
-          this.contributorMode,
-        ),
+        args: baseServeArgs(stored?.providerId ?? selected.providerId, this.contributorMode),
         capabilities: { userInputDialogs: false, experimentalApi: true },
       });
       const durability = host.initializeResult.sessionDurability;
-      if (stored && durability === "ephemeral")
-        throw new MuseRecoveryChoiceRequiredError();
+      if (stored && durability === "ephemeral") throw new MuseRecoveryChoiceRequiredError();
 
-      const experimentalWorktrees =
-        host.initializeResult.experimentalApi === true;
+      const experimentalWorktrees = host.initializeResult.experimentalApi === true;
       let museSessionId: string;
       let viewCursor: string | undefined;
       let replayAfterCursor: string | undefined;
@@ -305,13 +237,8 @@ export class MuseSessionManager {
           sessionId: stored.museSessionId,
           ...(stored.viewCursor ? { cursor: stored.viewCursor } : {}),
         });
-        const resumedSession = resumed.session as
-          { activeTurnId?: unknown } | undefined;
-        if (
-          !resumedSession ||
-          !Object.hasOwn(resumedSession, "activeTurnId") ||
-          resumedSession.activeTurnId !== null
-        ) {
+        const resumedSession = resumed.session as { activeTurnId?: unknown } | undefined;
+        if (!resumedSession || !Object.hasOwn(resumedSession, "activeTurnId") || resumedSession.activeTurnId !== null) {
           throw new MuseRecoveryChoiceRequiredError();
         }
         museSessionId = sessionIdFrom(resumed) ?? stored.museSessionId;
@@ -322,18 +249,11 @@ export class MuseSessionManager {
           // Best-effort rediscovery: a restarted bridge reattaches the label
           // but never fails the resume when the surface is unavailable.
           try {
-            const listed = await host.request("worktree/list", {
-              workspaceRoot: canonicalDirectory,
-            });
+            const listed = await host.request("worktree/list", { workspaceRoot: canonicalDirectory });
             const own = findOwnWorktree(listed, museSessionId);
             if (own?.path) {
               worktree = { path: own.path, branch: own.branch };
-              sessionNotices.push(
-                ...composeWorktreeNotices({
-                  workspaceRoot: canonicalDirectory,
-                  worktree: own,
-                }),
-              );
+              sessionNotices.push(...composeWorktreeNotices({ workspaceRoot: canonicalDirectory, worktree: own }));
             }
           } catch {
             // The session runs on; the label stays absent.
@@ -356,10 +276,7 @@ export class MuseSessionManager {
         if (experimentalWorktrees) {
           worktreeAttempted = true;
           try {
-            start = await host.command("session/start", {
-              ...startParams,
-              worktree: { mode: "create" },
-            });
+            start = await host.command("session/start", { ...startParams, worktree: { mode: "create" } });
           } catch (error) {
             // A rejected worktree-bearing start is retried once without the
             // worktree parameter: non-git checkouts, Subversion/Mercurial and
@@ -372,10 +289,7 @@ export class MuseSessionManager {
             if (!(error instanceof MspCommandRejectedError)) throw error;
             // A changed payload must never reuse the rejected command's id
             // (the host treats id+payload as the idempotency key).
-            start = await host.command("session/start", {
-              ...startParams,
-              commandId: host.mintCommandId(),
-            });
+            start = await host.command("session/start", { ...startParams, commandId: host.mintCommandId() });
             worktreeFallback = true;
             sessionNotices.push(
               ...composeWorktreeNotices({
@@ -396,19 +310,11 @@ export class MuseSessionManager {
           // picture. A failed verify leaves a working session whose
           // worktree can neither be labeled nor purged.
           try {
-            const listed = await host.request("worktree/list", {
-              workspaceRoot: canonicalDirectory,
-            });
+            const listed = await host.request("worktree/list", { workspaceRoot: canonicalDirectory });
             const own = findOwnWorktree(listed, museSessionId);
-            const sharedOthers = countSharedSessions(
-              listed,
-              canonicalDirectory,
-              museSessionId,
-            );
-            const baseSha =
-              await this.worktreeVcs.baseCommit(canonicalDirectory);
-            if (own?.path)
-              worktree = { path: own.path, branch: own.branch, baseSha };
+            const sharedOthers = countSharedSessions(listed, canonicalDirectory, museSessionId);
+            const baseSha = await this.worktreeVcs.baseCommit(canonicalDirectory);
+            if (own?.path) worktree = { path: own.path, branch: own.branch, baseSha };
             sessionNotices.push(
               ...composeWorktreeNotices({
                 workspaceRoot: canonicalDirectory,
@@ -425,16 +331,8 @@ export class MuseSessionManager {
       }
 
       const initialSelection = stored
-        ? {
-            providerId: stored.providerId ?? selected.providerId,
-            modelId: stored.modelId ?? selected.modelId,
-            profileId: stored.profileId ?? null,
-          }
-        : {
-            providerId: selected.providerId,
-            modelId: selected.modelId,
-            profileId: null,
-          };
+        ? { providerId: stored.providerId ?? selected.providerId, modelId: stored.modelId ?? selected.modelId, profileId: stored.profileId ?? null }
+        : { providerId: selected.providerId, modelId: selected.modelId, profileId: null };
       const sessionContext = this.contextBySession.get(context.sessionID);
       const binding: ManagedBinding = {
         host,
@@ -453,38 +351,21 @@ export class MuseSessionManager {
         transcriptFingerprints: stored?.transcriptFingerprints ?? [],
         compactionFingerprints: stored?.compactionFingerprints ?? [],
         pendingCommands: stored?.pendingCommands ?? {},
-        contextAllowlist: sessionContext?.supported
-          ? sessionContext.fragments.map((fragment) => ({ ...fragment }))
-          : [],
-        contextError: sessionContext?.supported
-          ? undefined
-          : "agent-instructions-unrepresentable",
+        contextAllowlist: sessionContext?.supported ? sessionContext.fragments.map((fragment) => ({ ...fragment })) : [],
+        contextError: sessionContext?.supported ? undefined : "agent-instructions-unrepresentable",
         lease,
         async recordPendingCommand(input) {
-          binding.pendingCommands[input.commandId] = {
-            method: input.method,
-            fingerprint: input.fingerprint,
-          };
-          await managerOptions.registry.recordPendingCommand(
-            context.sessionID,
-            fingerprint,
-            input,
-          );
+          binding.pendingCommands[input.commandId] = { method: input.method, fingerprint: input.fingerprint };
+          await managerOptions.registry.recordPendingCommand(context.sessionID, fingerprint, input);
         },
         async clearPendingCommand(commandId) {
-          await managerOptions.registry.clearPendingCommand(
-            context.sessionID,
-            fingerprint,
-            commandId,
-          );
+          await managerOptions.registry.clearPendingCommand(context.sessionID, fingerprint, commandId);
           delete binding.pendingCommands[commandId];
         },
         async recordTurnAccepted(_commandId, turnId) {
           const previous = binding.activeTurnId;
           binding.activeTurnId = turnId;
-          try {
-            await persist();
-          } catch (error) {
+          try { await persist(); } catch (error) {
             binding.activeTurnId = previous;
             throw error;
           }
@@ -493,11 +374,7 @@ export class MuseSessionManager {
           const previous = binding.viewCursor;
           binding.viewCursor = cursor;
           try {
-            await managerOptions.registry.updateCursor(
-              context.sessionID,
-              fingerprint,
-              cursor,
-            );
+            await managerOptions.registry.updateCursor(context.sessionID, fingerprint, cursor);
           } catch {
             // Retaining the older durable cursor is safe: the next resume will
             // replay this suffix. Do not abandon an active turn because a
@@ -514,9 +391,7 @@ export class MuseSessionManager {
           binding.joinParkedTurnId = undefined;
           binding.handoffLeaseToJoiner = false;
           binding.emittedApprovalPrompts = new Set<string>();
-          try {
-            await persist();
-          } catch (error) {
+          try { await persist(); } catch (error) {
             binding.activeTurnId = previousActive;
             binding.pendingCommands = previousPending;
             throw error;
@@ -539,9 +414,7 @@ export class MuseSessionManager {
           binding.transcriptFingerprints = [...fingerprints];
           binding.previousTranscriptFingerprints = [...fingerprints];
           binding.compactionFingerprints = [];
-          try {
-            await persist();
-          } catch (error) {
+          try { await persist(); } catch (error) {
             binding.transcriptFingerprints = [...previousTranscript];
             binding.previousTranscriptFingerprints = [...previousFingerprints];
             binding.compactionFingerprints = [...previousCompactions];
@@ -575,36 +448,23 @@ export class MuseSessionManager {
    * approval belongs to the binding's active turn, the next `resolveSession`
    * call attaches to that turn instead of starting a new one.
    */
-  async settleApprovalResponses(
-    openCodeSessionId: string,
-    responses: ApprovalResponse[],
-  ): Promise<string[]> {
+  async settleApprovalResponses(openCodeSessionId: string, responses: ApprovalResponse[]): Promise<string[]> {
     const binding = this.bindings.get(openCodeSessionId);
     if (!binding) return [];
     const matched: string[] = [];
     let joinTurnId: string | undefined;
     for (const response of responses) {
       // Capture the parked turn before settle clears the pending entry.
-      const parkedTurnId = binding.host.approvals.pendingApprovalTurnId(
-        response.approvalId,
-      );
+      const parkedTurnId = binding.host.approvals.pendingApprovalTurnId(response.approvalId);
       if (parkedTurnId === undefined) continue;
-      const settled =
-        response.choiceId !== undefined
-          ? binding.host.approvals.settleChoice(
-              response.approvalId,
-              response.choiceId,
-            )
-          : binding.host.approvals.settle(
-              response.approvalId,
-              response.approved,
-            );
+      const settled = response.choiceId !== undefined
+        ? binding.host.approvals.settleChoice(response.approvalId, response.choiceId)
+        : binding.host.approvals.settle(response.approvalId, response.approved);
       if (!settled) continue;
       matched.push(response.approvalId);
       // Arm the join only for verdicts that belong to the still-active turn;
       // a verdict for a dead turn is delivered but never joined.
-      if (joinTurnId === undefined && parkedTurnId === binding.activeTurnId)
-        joinTurnId = parkedTurnId;
+      if (joinTurnId === undefined && parkedTurnId === binding.activeTurnId) joinTurnId = parkedTurnId;
     }
     if (joinTurnId !== undefined) {
       this.armJoin(binding, joinTurnId);
@@ -616,10 +476,7 @@ export class MuseSessionManager {
    * Arm the join only for verdicts that belong to the still-active turn;
    * a verdict for a dead turn is delivered but never joined.
    */
-  private armJoin(
-    binding: ManagedBinding,
-    turnId: string | undefined,
-  ): boolean {
+  private armJoin(binding: ManagedBinding, turnId: string | undefined): boolean {
     if (turnId === undefined || turnId !== binding.activeTurnId) return false;
     binding.joinParkedTurnId = turnId;
     binding.streamEpoch = (binding.streamEpoch ?? 0) + 1;
@@ -639,11 +496,7 @@ export class MuseSessionManager {
   async consumeConversationalVerdict(
     openCodeSessionId: string,
     text: string,
-  ): Promise<{
-    text: string;
-    settledLast: boolean;
-    runMessageAsTurn?: boolean;
-  } | null> {
+  ): Promise<{ text: string; settledLast: boolean; runMessageAsTurn?: boolean } | null> {
     const binding = this.bindings.get(openCodeSessionId);
     if (!binding) return null;
     const pending = binding.host.approvals.describePending();
@@ -651,9 +504,7 @@ export class MuseSessionManager {
     const oldest = pending[0]!;
     if (oldest.choices.length === 0) {
       // Nothing presentable: fail closed exactly like the stream notice.
-      await this.settleApprovalResponses(openCodeSessionId, [
-        { approvalId: oldest.approvalId, approved: false },
-      ]);
+      await this.settleApprovalResponses(openCodeSessionId, [{ approvalId: oldest.approvalId, approved: false }]);
       return this.verdictOutcome(
         binding,
         `Denied ${oldest.toolName ? `\`${oldest.toolName}\`` : "the request"} — Muse offered no usable options. Re-prompt to try again.`,
@@ -661,21 +512,14 @@ export class MuseSessionManager {
     }
     const matched = matchConversationalChoice(oldest.choices, text);
     if (matched) {
-      await this.settleApprovalResponses(openCodeSessionId, [
-        {
-          approvalId: oldest.approvalId,
-          approved: true,
-          choiceId: matched.choiceId,
-        },
-      ]);
-      return this.verdictOutcome(
-        binding,
-        `Recorded: ${matched.label} (${matched.scope}).`,
-      );
+      await this.settleApprovalResponses(openCodeSessionId, [{
+        approvalId: oldest.approvalId,
+        approved: true,
+        choiceId: matched.choiceId,
+      }]);
+      return this.verdictOutcome(binding, `Recorded: ${matched.label} (${matched.scope}).`);
     }
-    const attempts = binding.host.approvals.noteVerdictAttempt(
-      oldest.approvalId,
-    );
+    const attempts = binding.host.approvals.noteVerdictAttempt(oldest.approvalId);
     if (attempts === 0) {
       return {
         text: renderConversationalApprovalPrompt({
@@ -687,9 +531,7 @@ export class MuseSessionManager {
         settledLast: false,
       };
     }
-    await this.settleApprovalResponses(openCodeSessionId, [
-      { approvalId: oldest.approvalId, approved: false },
-    ]);
+    await this.settleApprovalResponses(openCodeSessionId, [{ approvalId: oldest.approvalId, approved: false }]);
     const denied = this.verdictOutcome(
       binding,
       `Denied ${oldest.toolName ? `\`${oldest.toolName}\`` : "the request"} — no valid option was given. That request is closed; your message now runs as a fresh turn.`,
@@ -698,9 +540,7 @@ export class MuseSessionManager {
     // say something else. Run their message as a fresh turn instead of
     // eating it, so a reviving model can never trap the conversation.
     // (Only when nothing remains parked; otherwise the next round decides.)
-    return denied.settledLast
-      ? { ...denied, runMessageAsTurn: true as const }
-      : denied;
+    return denied.settledLast ? { ...denied, runMessageAsTurn: true as const } : denied;
   }
 
   private verdictOutcome(
@@ -708,8 +548,7 @@ export class MuseSessionManager {
     recorded: string,
   ): { text: string; settledLast: boolean } {
     const remaining = binding.host.approvals.describePending();
-    if (remaining.length === 0)
-      return { text: `${recorded} Resuming…`, settledLast: true };
+    if (remaining.length === 0) return { text: `${recorded} Resuming…`, settledLast: true };
     const next = remaining[0]!;
     return {
       text: `${recorded}\n\n${renderConversationalApprovalPrompt({
@@ -727,9 +566,7 @@ export class MuseSessionManager {
    * fresh user text; undefined when no binding exists yet (the peek then
    * falls back to the final user turn, and finds nothing pending anyway).
    */
-  previousTranscriptFingerprints(
-    openCodeSessionId: string,
-  ): readonly string[] | undefined {
+  previousTranscriptFingerprints(openCodeSessionId: string): readonly string[] | undefined {
     return this.bindings.get(openCodeSessionId)?.previousTranscriptFingerprints;
   }
 
@@ -749,10 +586,7 @@ export class MuseSessionManager {
     directory: string,
   ): Promise<{ text: string; abandoned: boolean } | null> {
     const fingerprint = workspaceFingerprint(canonicalWorkspacePath(directory));
-    const stored = await this.options.registry.get(
-      openCodeSessionId,
-      fingerprint,
-    );
+    const stored = await this.options.registry.get(openCodeSessionId, fingerprint);
     if (!stored) return null;
     const block = describeRecoveryBlock(stored);
     if (!block) return null;
@@ -784,9 +618,7 @@ export class MuseSessionManager {
   ): boolean {
     if (!existingBinding) return false;
     if (stored.activeTurnId !== undefined) return true;
-    return Object.values(stored.pendingCommands).some(
-      (command) => command.method === "turn/start",
-    );
+    return Object.values(stored.pendingCommands).some((command) => command.method === "turn/start");
   }
 
   /** Layer-1 facts for the recovery error: method, age, and Muse session. */
@@ -806,13 +638,9 @@ export class MuseSessionManager {
     requirementId: string,
   ): { choices: ConversationalChoice[]; toolName?: string } | undefined {
     const binding = this.bindings.get(openCodeSessionId);
-    const found = binding?.host.approvals
-      .describePending()
-      .find(
-        (entry) =>
-          entry.approvalId === approvalId &&
-          entry.requirementId === requirementId,
-      );
+    const found = binding?.host.approvals.describePending().find((entry) =>
+      entry.approvalId === approvalId && entry.requirementId === requirementId
+    );
     if (!found) return undefined;
     return {
       choices: found.choices,
@@ -839,30 +667,19 @@ export class MuseSessionManager {
     const pending = binding.host.userInput.describePending();
     if (pending.length === 0) return null;
     const oldest = pending[0]!;
-    const current = oldest.questions.find(
-      (question) => !oldest.answeredQuestionIds.includes(question.id),
-    );
+    const current = oldest.questions.find((question) => !oldest.answeredQuestionIds.includes(question.id));
     if (!current) {
       // Every question already answered but the request never settled:
       // settle with the accumulated answers rather than asking again.
-      return this.finishUserInputAnswers(
-        binding,
-        oldest.userInputId,
-        oldest.answers,
-        "Recorded.",
-      );
+      return this.finishUserInputAnswers(binding, oldest.userInputId, oldest.answers, "Recorded.");
     }
     if (presentableQuestion(current) === null) {
       // Nothing the lettered prompt can collect: cancel with a reason.
-      const reason =
-        current.options.length === 0
-          ? `"${current.header}" offered no usable options`
-          : `"${current.header}" needs multiple selections, which cannot be collected here`;
+      const reason = current.options.length === 0
+        ? `"${current.header}" offered no usable options`
+        : `"${current.header}" needs multiple selections, which cannot be collected here`;
       this.settleUserInputCancelled(binding, oldest.userInputId);
-      return this.userInputOutcome(
-        binding,
-        `Cancelled ${oldest.toolName ? `\`${oldest.toolName}\`` : "the request"} — ${reason}.`,
-      );
+      return this.userInputOutcome(binding, `Cancelled ${oldest.toolName ? `\`${oldest.toolName}\`` : "the request"} — ${reason}.`);
     }
     const matched = matchUserInputChoice(current.options, text);
     if (matched) {
@@ -871,34 +688,20 @@ export class MuseSessionManager {
         selectedLabel: matched.label,
       });
       if (appended && appended.remaining === 0) {
-        return this.finishUserInputAnswers(
-          binding,
-          oldest.userInputId,
-          appended.answers,
-          `Recorded: ${matched.label}.`,
-        );
+        return this.finishUserInputAnswers(binding, oldest.userInputId, appended.answers, `Recorded: ${matched.label}.`);
       }
-      const next =
-        oldest.questions.find(
-          (question) =>
-            !oldest.answeredQuestionIds.includes(question.id) &&
-            question.id !== current.id,
-        ) ?? oldest.questions.find((question) => question.id !== current.id);
+      const next = oldest.questions.find((question) =>
+        !oldest.answeredQuestionIds.includes(question.id) && question.id !== current.id
+      ) ?? oldest.questions.find((question) => question.id !== current.id);
       return {
         text: `Recorded: ${matched.label}.\n\n${renderConversationalQuestionPrompt({ question: next!, attempt: 0 })}`,
         settledLast: false,
       };
     }
-    const attempts = binding.host.userInput.noteVerdictAttempt(
-      oldest.userInputId,
-    );
+    const attempts = binding.host.userInput.noteVerdictAttempt(oldest.userInputId);
     if (attempts === 0) {
       return {
-        text: renderConversationalQuestionPrompt({
-          question: current,
-          attempt: 1,
-          received: text,
-        }),
+        text: renderConversationalQuestionPrompt({ question: current, attempt: 1, received: text }),
         settledLast: false,
       };
     }
@@ -915,8 +718,7 @@ export class MuseSessionManager {
     answers: UserInputAnswer[],
     recorded: string,
   ): { text: string; settledLast: boolean } {
-    const pendingTurnId = binding.host.userInput
-      .describePending()
+    const pendingTurnId = binding.host.userInput.describePending()
       .find((entry) => entry.userInputId === userInputId)?.turnId;
     if (binding.host.userInput.settleAnswer(userInputId, answers)) {
       this.armJoin(binding, pendingTurnId);
@@ -924,12 +726,8 @@ export class MuseSessionManager {
     return this.userInputOutcome(binding, recorded);
   }
 
-  private settleUserInputCancelled(
-    binding: ManagedBinding,
-    userInputId: string,
-  ): void {
-    const pendingTurnId = binding.host.userInput
-      .describePending()
+  private settleUserInputCancelled(binding: ManagedBinding, userInputId: string): void {
+    const pendingTurnId = binding.host.userInput.describePending()
       .find((entry) => entry.userInputId === userInputId)?.turnId;
     if (binding.host.userInput.settleCancelled(userInputId)) {
       this.armJoin(binding, pendingTurnId);
@@ -941,26 +739,20 @@ export class MuseSessionManager {
     recorded: string,
   ): { text: string; settledLast: boolean } {
     const remaining = binding.host.userInput.describePending();
-    if (remaining.length === 0)
-      return { text: `${recorded} Resuming…`, settledLast: true };
+    if (remaining.length === 0) return { text: `${recorded} Resuming…`, settledLast: true };
     const next = this.oldestUnansweredQuestion(remaining[0]!);
     return {
-      text: `${recorded}\n\n${
-        next
-          ? renderConversationalQuestionPrompt({ question: next, attempt: 0 })
-          : "The next question cannot be presented and will be cancelled on your reply."
-      }`,
+      text: `${recorded}\n\n${next
+        ? renderConversationalQuestionPrompt({ question: next, attempt: 0 })
+        : "The next question cannot be presented and will be cancelled on your reply."}`,
       settledLast: false,
     };
   }
 
-  private oldestUnansweredQuestion(entry: {
-    questions: UserInputQuestion[];
-    answeredQuestionIds: string[];
-  }): UserInputQuestion | undefined {
-    return entry.questions.find(
-      (question) => !entry.answeredQuestionIds.includes(question.id),
-    );
+  private oldestUnansweredQuestion(
+    entry: { questions: UserInputQuestion[]; answeredQuestionIds: string[] },
+  ): UserInputQuestion | undefined {
+    return entry.questions.find((question) => !entry.answeredQuestionIds.includes(question.id));
   }
 
   /** Oldest still-unanswered presentable question, for prompt rendering. */
@@ -982,11 +774,9 @@ export class MuseSessionManager {
   /** True while the binding's active turn is parked awaiting a verdict. */
   hasParkedApprovals(openCodeSessionId: string): boolean {
     const binding = this.bindings.get(openCodeSessionId);
-    return (
-      binding !== undefined &&
-      binding.activeTurnId !== undefined &&
-      binding.host.approvals.pendingApprovalIds().length > 0
-    );
+    return binding !== undefined
+      && binding.activeTurnId !== undefined
+      && binding.host.approvals.pendingApprovalIds().length > 0;
   }
 
   /** Drop a join that can no longer attach (diverged prompt, failed start). */
@@ -1004,35 +794,23 @@ export class MuseSessionManager {
     this.bindings.clear();
     // Purge-only-provably-empty (#34): dirty worktrees are left for the
     // human to merge; purge never fails the shutdown.
-    await Promise.all(
-      bindings.map((binding) =>
-        purgeWorktreeIfEmpty(this.worktreeVcs, binding.worktree),
-      ),
-    );
-    await Promise.all(
-      bindings.map(async (binding) => {
-        try {
-          await binding.host.close?.();
-        } catch {
-          // The diagnostic may include CLI stderr; shutdown must still release
-          // the local lease once the owned process has been asked to stop.
-        } finally {
-          await binding.release?.().catch(() => {});
-        }
-      }),
-    );
+    await Promise.all(bindings.map((binding) => purgeWorktreeIfEmpty(this.worktreeVcs, binding.worktree)));
+    await Promise.all(bindings.map(async (binding) => {
+      try {
+        await binding.host.close?.();
+      } catch {
+        // The diagnostic may include CLI stderr; shutdown must still release
+        // the local lease once the owned process has been asked to stop.
+      } finally {
+        await binding.release?.().catch(() => {});
+      }
+    }));
   }
 
-  async recordCompactionCandidate(
-    openCodeSessionId: string,
-    fingerprint: string,
-  ): Promise<void> {
+  async recordCompactionCandidate(openCodeSessionId: string, fingerprint: string): Promise<void> {
     const binding = this.bindings.get(openCodeSessionId);
     if (binding) {
-      const lease = await this.options.workspaceLock.acquire(
-        binding.workspaceFingerprint,
-        openCodeSessionId,
-      );
+      const lease = await this.options.workspaceLock.acquire(binding.workspaceFingerprint, openCodeSessionId);
       try {
         binding.compactionFingerprints = [fingerprint];
         await this.persistBinding(openCodeSessionId, binding);
@@ -1041,18 +819,11 @@ export class MuseSessionManager {
       }
       return;
     }
-    const stored =
-      await this.options.registry.getForOpenCodeSession(openCodeSessionId);
+    const stored = await this.options.registry.getForOpenCodeSession(openCodeSessionId);
     if (!stored) return;
-    const lease = await this.options.workspaceLock.acquire(
-      stored.workspaceFingerprint,
-      openCodeSessionId,
-    );
+    const lease = await this.options.workspaceLock.acquire(stored.workspaceFingerprint, openCodeSessionId);
     try {
-      await this.options.registry.recordCompactionCandidate(
-        openCodeSessionId,
-        fingerprint,
-      );
+      await this.options.registry.recordCompactionCandidate(openCodeSessionId, fingerprint);
     } finally {
       await lease.release();
     }
@@ -1065,9 +836,9 @@ export class MuseSessionManager {
   ): Promise<void> {
     const currentMatches = stored
       ? selectionMatches(stored, selected)
-      : binding.currentSelection.providerId === selected.providerId &&
-        binding.currentSelection.modelId === selected.modelId &&
-        binding.currentSelection.profileId === selected.profileId;
+      : binding.currentSelection.providerId === selected.providerId
+        && binding.currentSelection.modelId === selected.modelId
+        && binding.currentSelection.profileId === selected.profileId;
     if (currentMatches) {
       binding.currentSelection = selected;
       return;
@@ -1079,21 +850,15 @@ export class MuseSessionManager {
       sessionId: binding.sessionId,
       model: selected,
     };
-    const commandFingerprint = createHash("sha256")
-      .update(JSON.stringify({ method, params }))
-      .digest("hex");
+    const commandFingerprint = createHash("sha256").update(JSON.stringify({ method, params })).digest("hex");
     const openCodeSessionId = this.openCodeSessionIdFor(binding);
     const pending = { method, fingerprint: commandFingerprint };
     binding.pendingCommands[commandId] = pending;
     try {
-      await this.options.registry.recordPendingCommand(
-        openCodeSessionId,
-        binding.workspaceFingerprint,
-        {
-          commandId,
-          ...pending,
-        },
-      );
+      await this.options.registry.recordPendingCommand(openCodeSessionId, binding.workspaceFingerprint, {
+        commandId,
+        ...pending,
+      });
     } catch (error) {
       delete binding.pendingCommands[commandId];
       throw error;
@@ -1102,20 +867,12 @@ export class MuseSessionManager {
       await binding.host.command(method, params);
     } catch (error) {
       if (error instanceof MspCommandRejectedError) {
-        await this.options.registry.clearPendingCommand(
-          openCodeSessionId,
-          binding.workspaceFingerprint,
-          commandId,
-        );
+        await this.options.registry.clearPendingCommand(openCodeSessionId, binding.workspaceFingerprint, commandId);
         delete binding.pendingCommands[commandId];
       }
       throw error;
     }
-    await this.options.registry.clearPendingCommand(
-      openCodeSessionId,
-      binding.workspaceFingerprint,
-      commandId,
-    );
+    await this.options.registry.clearPendingCommand(openCodeSessionId, binding.workspaceFingerprint, commandId);
     delete binding.pendingCommands[commandId];
     binding.currentSelection = selected;
     await this.persistBinding(openCodeSessionId, binding);
@@ -1129,19 +886,14 @@ export class MuseSessionManager {
     return sessionId;
   }
 
-  private async persistBinding(
-    openCodeSessionId: string,
-    binding: ManagedBinding,
-  ): Promise<void> {
+  private async persistBinding(openCodeSessionId: string, binding: ManagedBinding): Promise<void> {
     await this.options.registry.put({
       openCodeSessionId,
       museSessionId: binding.museSessionId,
       hostId: binding.hostId,
       workspaceFingerprint: binding.workspaceFingerprint,
       providerId: binding.currentSelection.providerId,
-      ...(binding.currentSelection.profileId !== null
-        ? { profileId: binding.currentSelection.profileId }
-        : {}),
+      ...(binding.currentSelection.profileId !== null ? { profileId: binding.currentSelection.profileId } : {}),
       modelId: binding.currentSelection.modelId,
       ...(binding.viewCursor ? { viewCursor: binding.viewCursor } : {}),
       ...(binding.activeTurnId ? { activeTurnId: binding.activeTurnId } : {}),

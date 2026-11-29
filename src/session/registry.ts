@@ -27,8 +27,7 @@ import {
 const REGISTRY_VERSION = 1;
 const MAX_ENTRY_BYTES = 1_048_576;
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
-const UUID_V7_PATTERN =
-  /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const UUID_V7_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9._:@+_-]{1,512}$/;
 const METHOD_PATTERN = /^[a-z][A-Za-z0-9]*(?:\/[A-Za-z][A-Za-z0-9]*)+$/;
 const MAX_PATH_SYMLINKS = 40;
@@ -68,20 +67,14 @@ export interface SessionRegistryOptions extends ResolveStateDirectoryOptions {
 }
 
 /** Resolve existing path components while retaining a normalized not-yet-created suffix. */
-function canonicalPath(
-  path: string,
-  platform: NodeJS.Platform | "win32",
-): string {
+function canonicalPath(path: string, platform: NodeJS.Platform | "win32"): string {
   const pathApi = platform === "win32" ? win32 : posix;
   if (platform !== process.platform) return pathApi.resolve(path);
 
   const absolute = pathApi.resolve(path);
   const root = pathApi.parse(absolute).root;
   let current = root;
-  let remaining = absolute
-    .slice(root.length)
-    .split(pathApi.sep)
-    .filter(Boolean);
+  let remaining = absolute.slice(root.length).split(pathApi.sep).filter(Boolean);
   let followedSymlinks = 0;
 
   while (remaining.length > 0) {
@@ -98,8 +91,7 @@ function canonicalPath(
 
     if (stats.isSymbolicLink()) {
       followedSymlinks += 1;
-      if (followedSymlinks > MAX_PATH_SYMLINKS)
-        throw new RegistryValidationError();
+      if (followedSymlinks > MAX_PATH_SYMLINKS) throw new RegistryValidationError();
       let target: string;
       try {
         target = readlinkSync(candidate);
@@ -112,10 +104,7 @@ function canonicalPath(
       const targetRoot = pathApi.parse(absoluteTarget).root;
       current = targetRoot;
       remaining = [
-        ...absoluteTarget
-          .slice(targetRoot.length)
-          .split(pathApi.sep)
-          .filter(Boolean),
+        ...absoluteTarget.slice(targetRoot.length).split(pathApi.sep).filter(Boolean),
         ...rest,
       ];
       continue;
@@ -133,33 +122,22 @@ function canonicalPath(
 }
 
 /** Refuse a caller-selected state root inside Muse's CLI-owned config directory. */
-export function assertSafeStateDirectory(
-  path: string,
-  options: ResolveStateDirectoryOptions = {},
-): string {
+export function assertSafeStateDirectory(path: string, options: ResolveStateDirectoryOptions = {}): string {
   const env = options.env ?? process.env;
   const homeDirectory = options.homeDirectory ?? homedir();
   const platform = options.platform ?? process.platform;
   const windows = platform === "win32";
   const pathApi = windows ? win32 : posix;
   const configuredHome = env.XDG_CONFIG_HOME;
-  const configHome =
-    requiredString(configuredHome) && pathApi.isAbsolute(configuredHome)
-      ? configuredHome
-      : pathApi.join(homeDirectory, ".config");
-  const museConfigDirectory = canonicalPath(
-    pathApi.join(configHome, "muse"),
-    platform,
-  );
+  const configHome = requiredString(configuredHome) && pathApi.isAbsolute(configuredHome)
+    ? configuredHome
+    : pathApi.join(homeDirectory, ".config");
+  const museConfigDirectory = canonicalPath(pathApi.join(configHome, "muse"), platform);
   const canonicalStateDirectory = canonicalPath(path, platform);
-  const relativePath = pathApi.relative(
-    museConfigDirectory,
-    canonicalStateDirectory,
-  );
-  const outsideMuseConfig =
-    relativePath === ".." ||
-    relativePath.startsWith(`..${pathApi.sep}`) ||
-    pathApi.isAbsolute(relativePath);
+  const relativePath = pathApi.relative(museConfigDirectory, canonicalStateDirectory);
+  const outsideMuseConfig = relativePath === ".."
+    || relativePath.startsWith(`..${pathApi.sep}`)
+    || pathApi.isAbsolute(relativePath);
   if (!outsideMuseConfig) throw new RegistryValidationError();
   return canonicalStateDirectory;
 }
@@ -173,12 +151,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function assertOnlyKeys(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-): void {
-  if (Object.keys(value).some((key) => !allowed.includes(key)))
-    throw new RegistryValidationError();
+function assertOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): void {
+  if (Object.keys(value).some((key) => !allowed.includes(key))) throw new RegistryValidationError();
 }
 
 function requiredString(value: unknown): value is string {
@@ -186,83 +160,45 @@ function requiredString(value: unknown): value is string {
 }
 
 function validHashList(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.every((item) => typeof item === "string" && HASH_PATTERN.test(item))
-  );
+  return Array.isArray(value) && value.every((item) => typeof item === "string" && HASH_PATTERN.test(item));
 }
 
-function normalizeEntry(
-  input: unknown,
-  now: () => number,
-): SessionRegistryEntry {
+function normalizeEntry(input: unknown, now: () => number): SessionRegistryEntry {
   if (!isRecord(input)) throw new RegistryValidationError();
   assertOnlyKeys(input, [
-    "openCodeSessionId",
-    "museSessionId",
-    "hostId",
-    "workspaceFingerprint",
-    "providerId",
-    "modelId",
-    "profileId",
-    "viewCursor",
-    "activeTurnId",
-    "transcriptFingerprints",
-    "compactionFingerprints",
-    "pendingCommands",
-    "updatedAt",
+    "openCodeSessionId", "museSessionId", "hostId", "workspaceFingerprint", "providerId", "modelId", "profileId",
+    "viewCursor", "activeTurnId", "transcriptFingerprints", "compactionFingerprints", "pendingCommands", "updatedAt",
   ]);
   if (
-    typeof input.openCodeSessionId !== "string" ||
-    !IDENTIFIER_PATTERN.test(input.openCodeSessionId) ||
-    typeof input.museSessionId !== "string" ||
-    !IDENTIFIER_PATTERN.test(input.museSessionId) ||
-    typeof input.hostId !== "string" ||
-    !IDENTIFIER_PATTERN.test(input.hostId) ||
-    typeof input.workspaceFingerprint !== "string" ||
-    !HASH_PATTERN.test(input.workspaceFingerprint) ||
-    !validHashList(input.transcriptFingerprints) ||
-    !validHashList(input.compactionFingerprints) ||
-    !isRecord(input.pendingCommands)
-  )
-    throw new RegistryValidationError();
+    typeof input.openCodeSessionId !== "string"
+    || !IDENTIFIER_PATTERN.test(input.openCodeSessionId)
+    || typeof input.museSessionId !== "string"
+    || !IDENTIFIER_PATTERN.test(input.museSessionId)
+    || typeof input.hostId !== "string"
+    || !IDENTIFIER_PATTERN.test(input.hostId)
+    || typeof input.workspaceFingerprint !== "string"
+    || !HASH_PATTERN.test(input.workspaceFingerprint)
+    || !validHashList(input.transcriptFingerprints)
+    || !validHashList(input.compactionFingerprints)
+    || !isRecord(input.pendingCommands)
+  ) throw new RegistryValidationError();
 
-  for (const optional of [
-    "providerId",
-    "modelId",
-    "profileId",
-    "viewCursor",
-    "activeTurnId",
-  ] as const) {
-    if (input[optional] !== undefined && !requiredString(input[optional]))
-      throw new RegistryValidationError();
+  for (const optional of ["providerId", "modelId", "profileId", "viewCursor", "activeTurnId"] as const) {
+    if (input[optional] !== undefined && !requiredString(input[optional])) throw new RegistryValidationError();
   }
-  if (
-    input.updatedAt !== undefined &&
-    (typeof input.updatedAt !== "number" || !Number.isFinite(input.updatedAt))
-  ) {
+  if (input.updatedAt !== undefined && (typeof input.updatedAt !== "number" || !Number.isFinite(input.updatedAt))) {
     throw new RegistryValidationError();
   }
 
-  const pendingCommands: Record<string, PendingCommandRecord> = Object.create(
-    null,
-  ) as Record<string, PendingCommandRecord>;
+  const pendingCommands: Record<string, PendingCommandRecord> = Object.create(null) as Record<string, PendingCommandRecord>;
   for (const [commandId, raw] of Object.entries(input.pendingCommands)) {
-    if (!UUID_V7_PATTERN.test(commandId) || !isRecord(raw))
-      throw new RegistryValidationError();
+    if (!UUID_V7_PATTERN.test(commandId) || !isRecord(raw)) throw new RegistryValidationError();
     assertOnlyKeys(raw, ["method", "fingerprint"]);
-    if (
-      typeof raw.method !== "string" ||
-      !METHOD_PATTERN.test(raw.method) ||
-      typeof raw.fingerprint !== "string" ||
-      !HASH_PATTERN.test(raw.fingerprint)
-    ) {
+    if (typeof raw.method !== "string" || !METHOD_PATTERN.test(raw.method)
+      || typeof raw.fingerprint !== "string" || !HASH_PATTERN.test(raw.fingerprint)) {
       throw new RegistryValidationError();
     }
-    pendingCommands[commandId] = {
-      method: raw.method,
-      fingerprint: raw.fingerprint,
-    };
+    pendingCommands[commandId] = { method: raw.method, fingerprint: raw.fingerprint };
   }
 
   return {
@@ -270,21 +206,11 @@ function normalizeEntry(
     museSessionId: input.museSessionId,
     hostId: input.hostId,
     workspaceFingerprint: input.workspaceFingerprint,
-    ...(input.providerId !== undefined
-      ? { providerId: input.providerId as string }
-      : {}),
-    ...(input.modelId !== undefined
-      ? { modelId: input.modelId as string }
-      : {}),
-    ...(input.profileId !== undefined
-      ? { profileId: input.profileId as string }
-      : {}),
-    ...(input.viewCursor !== undefined
-      ? { viewCursor: input.viewCursor as string }
-      : {}),
-    ...(input.activeTurnId !== undefined
-      ? { activeTurnId: input.activeTurnId as string }
-      : {}),
+    ...(input.providerId !== undefined ? { providerId: input.providerId as string } : {}),
+    ...(input.modelId !== undefined ? { modelId: input.modelId as string } : {}),
+    ...(input.profileId !== undefined ? { profileId: input.profileId as string } : {}),
+    ...(input.viewCursor !== undefined ? { viewCursor: input.viewCursor as string } : {}),
+    ...(input.activeTurnId !== undefined ? { activeTurnId: input.activeTurnId as string } : {}),
     transcriptFingerprints: [...input.transcriptFingerprints],
     compactionFingerprints: [...input.compactionFingerprints],
     pendingCommands,
@@ -326,92 +252,53 @@ export class SessionRegistry {
     this.now = options.now ?? Date.now;
   }
 
-  static resolveStateDirectory(
-    options: ResolveStateDirectoryOptions = {},
-  ): string {
+  static resolveStateDirectory(options: ResolveStateDirectoryOptions = {}): string {
     const env = options.env ?? process.env;
     const homeDirectory = options.homeDirectory ?? homedir();
     const platform = options.platform ?? process.platform;
     let stateDirectory: string;
     if (platform === "win32") {
       const base = env.LOCALAPPDATA;
-      stateDirectory = joinWin32(
-        requiredString(base) && win32.isAbsolute(base)
-          ? base
-          : win32.join(homeDirectory, "AppData", "Local"),
-        "opencode-muse",
-      );
+      stateDirectory = joinWin32(requiredString(base) && win32.isAbsolute(base) ? base : win32.join(homeDirectory, "AppData", "Local"), "opencode-muse");
     } else {
       const dataHome = env.XDG_DATA_HOME;
-      const base =
-        requiredString(dataHome) && isAbsolute(dataHome)
-          ? dataHome
-          : join(homeDirectory, ".local", "share");
+      const base = requiredString(dataHome) && isAbsolute(dataHome) ? dataHome : join(homeDirectory, ".local", "share");
       stateDirectory = join(base, "opencode-muse");
     }
     return assertSafeStateDirectory(stateDirectory, options);
   }
 
-  async get(
-    openCodeSessionId: string,
-    workspaceFingerprint: string,
-  ): Promise<SessionRegistryEntry | undefined> {
+  async get(openCodeSessionId: string, workspaceFingerprint: string): Promise<SessionRegistryEntry | undefined> {
     this.assertLookup(openCodeSessionId, workspaceFingerprint);
     const entry = await this.readEntry(openCodeSessionId);
-    if (entry && entry.workspaceFingerprint !== workspaceFingerprint)
-      throw new RegistryWorkspaceMismatchError();
+    if (entry && entry.workspaceFingerprint !== workspaceFingerprint) throw new RegistryWorkspaceMismatchError();
     return entry;
   }
 
-  async getForOpenCodeSession(
-    openCodeSessionId: string,
-  ): Promise<SessionRegistryEntry | undefined> {
-    if (!IDENTIFIER_PATTERN.test(openCodeSessionId))
-      throw new RegistryValidationError();
+  async getForOpenCodeSession(openCodeSessionId: string): Promise<SessionRegistryEntry | undefined> {
+    if (!IDENTIFIER_PATTERN.test(openCodeSessionId)) throw new RegistryValidationError();
     return this.readEntry(openCodeSessionId);
   }
 
-  async recordCompactionCandidate(
-    openCodeSessionId: string,
-    fingerprint: string,
-  ): Promise<void> {
-    if (
-      !IDENTIFIER_PATTERN.test(openCodeSessionId) ||
-      !HASH_PATTERN.test(fingerprint)
-    )
-      throw new RegistryValidationError();
+  async recordCompactionCandidate(openCodeSessionId: string, fingerprint: string): Promise<void> {
+    if (!IDENTIFIER_PATTERN.test(openCodeSessionId) || !HASH_PATTERN.test(fingerprint)) throw new RegistryValidationError();
     const entry = await this.readEntry(openCodeSessionId);
     if (!entry) return;
-    this.write({
-      ...entry,
-      compactionFingerprints: [fingerprint],
-      updatedAt: this.now(),
-    });
+    this.write({ ...entry, compactionFingerprints: [fingerprint], updatedAt: this.now() });
   }
 
-  async clearCompactionCandidate(
-    openCodeSessionId: string,
-    fingerprint: string,
-  ): Promise<void> {
-    if (
-      !IDENTIFIER_PATTERN.test(openCodeSessionId) ||
-      !HASH_PATTERN.test(fingerprint)
-    )
-      throw new RegistryValidationError();
+  async clearCompactionCandidate(openCodeSessionId: string, fingerprint: string): Promise<void> {
+    if (!IDENTIFIER_PATTERN.test(openCodeSessionId) || !HASH_PATTERN.test(fingerprint)) throw new RegistryValidationError();
     const entry = await this.readEntry(openCodeSessionId);
     if (!entry || !entry.compactionFingerprints.includes(fingerprint)) return;
     this.write({
       ...entry,
-      compactionFingerprints: entry.compactionFingerprints.filter(
-        (candidate) => candidate !== fingerprint,
-      ),
+      compactionFingerprints: entry.compactionFingerprints.filter((candidate) => candidate !== fingerprint),
       updatedAt: this.now(),
     });
   }
 
-  private async readEntry(
-    openCodeSessionId: string,
-  ): Promise<SessionRegistryEntry | undefined> {
+  private async readEntry(openCodeSessionId: string): Promise<SessionRegistryEntry | undefined> {
     const path = this.entryPath(openCodeSessionId);
     if (!existsSync(path)) return undefined;
     let stat;
@@ -440,18 +327,12 @@ export class SessionRegistry {
     try {
       if (!isRecord(parsed)) throw new RegistryValidationError();
       assertOnlyKeys(parsed, ["version", "entry"]);
-      if (parsed.version !== REGISTRY_VERSION)
-        throw new RegistryValidationError();
-      if (
-        !isRecord(parsed.entry) ||
-        typeof parsed.entry.updatedAt !== "number" ||
-        !Number.isFinite(parsed.entry.updatedAt)
-      ) {
+      if (parsed.version !== REGISTRY_VERSION) throw new RegistryValidationError();
+      if (!isRecord(parsed.entry) || typeof parsed.entry.updatedAt !== "number" || !Number.isFinite(parsed.entry.updatedAt)) {
         throw new RegistryValidationError();
       }
       const entry = normalizeEntry(parsed.entry, this.now);
-      if (entry.openCodeSessionId !== openCodeSessionId)
-        throw new RegistryValidationError();
+      if (entry.openCodeSessionId !== openCodeSessionId) throw new RegistryValidationError();
       return entry;
     } catch (error) {
       return this.quarantine(path);
@@ -459,33 +340,19 @@ export class SessionRegistry {
   }
 
   async put(input: SessionRegistryEntryInput): Promise<SessionRegistryEntry> {
-    if (isRecord(input) && Object.hasOwn(input, "updatedAt"))
-      throw new RegistryValidationError();
+    if (isRecord(input) && Object.hasOwn(input, "updatedAt")) throw new RegistryValidationError();
     const entry = normalizeEntry(input, this.now);
-    const previous = await this.get(
-      entry.openCodeSessionId,
-      entry.workspaceFingerprint,
-    );
-    if (
-      previous &&
-      previous.workspaceFingerprint !== entry.workspaceFingerprint
-    ) {
+    const previous = await this.get(entry.openCodeSessionId, entry.workspaceFingerprint);
+    if (previous && previous.workspaceFingerprint !== entry.workspaceFingerprint) {
       throw new RegistryWorkspaceMismatchError();
     }
     this.write(entry);
     return entry;
   }
 
-  async updateCursor(
-    openCodeSessionId: string,
-    workspaceFingerprint: string,
-    viewCursor: string,
-  ): Promise<void> {
+  async updateCursor(openCodeSessionId: string, workspaceFingerprint: string, viewCursor: string): Promise<void> {
     if (!requiredString(viewCursor)) throw new RegistryValidationError();
-    const entry = await this.requireEntry(
-      openCodeSessionId,
-      workspaceFingerprint,
-    );
+    const entry = await this.requireEntry(openCodeSessionId, workspaceFingerprint);
     this.write({ ...entry, viewCursor, updatedAt: this.now() });
   }
 
@@ -494,39 +361,19 @@ export class SessionRegistry {
     workspaceFingerprint: string,
     pending: { commandId: string; method: string; fingerprint: string },
   ): Promise<void> {
-    if (
-      !UUID_V7_PATTERN.test(pending.commandId) ||
-      !METHOD_PATTERN.test(pending.method) ||
-      !HASH_PATTERN.test(pending.fingerprint)
-    ) {
+    if (!UUID_V7_PATTERN.test(pending.commandId) || !METHOD_PATTERN.test(pending.method) || !HASH_PATTERN.test(pending.fingerprint)) {
       throw new RegistryValidationError();
     }
-    const entry = await this.requireEntry(
-      openCodeSessionId,
-      workspaceFingerprint,
-    );
+    const entry = await this.requireEntry(openCodeSessionId, workspaceFingerprint);
     this.write({
       ...entry,
-      pendingCommands: {
-        ...entry.pendingCommands,
-        [pending.commandId]: {
-          method: pending.method,
-          fingerprint: pending.fingerprint,
-        },
-      },
+      pendingCommands: { ...entry.pendingCommands, [pending.commandId]: { method: pending.method, fingerprint: pending.fingerprint } },
       updatedAt: this.now(),
     });
   }
 
-  async clearPendingCommand(
-    openCodeSessionId: string,
-    workspaceFingerprint: string,
-    commandId: string,
-  ): Promise<void> {
-    const entry = await this.requireEntry(
-      openCodeSessionId,
-      workspaceFingerprint,
-    );
+  async clearPendingCommand(openCodeSessionId: string, workspaceFingerprint: string, commandId: string): Promise<void> {
+    const entry = await this.requireEntry(openCodeSessionId, workspaceFingerprint);
     if (!(commandId in entry.pendingCommands)) return;
     const pendingCommands = { ...entry.pendingCommands };
     delete pendingCommands[commandId];
@@ -538,38 +385,24 @@ export class SessionRegistry {
    * with it, so the next resolve starts a fresh session. A missing entry is
    * already the desired end state.
    */
-  async deleteEntry(
-    openCodeSessionId: string,
-    workspaceFingerprint: string,
-  ): Promise<void> {
+  async deleteEntry(openCodeSessionId: string, workspaceFingerprint: string): Promise<void> {
     const entry = await this.get(openCodeSessionId, workspaceFingerprint);
     if (!entry) return;
     try {
       unlinkSync(this.entryPath(openCodeSessionId));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        throw new RegistryStorageError();
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new RegistryStorageError();
     }
   }
 
-  private async requireEntry(
-    openCodeSessionId: string,
-    workspaceFingerprint: string,
-  ): Promise<SessionRegistryEntry> {
+  private async requireEntry(openCodeSessionId: string, workspaceFingerprint: string): Promise<SessionRegistryEntry> {
     const entry = await this.get(openCodeSessionId, workspaceFingerprint);
     if (!entry) throw new RegistryValidationError();
     return entry;
   }
 
-  private assertLookup(
-    openCodeSessionId: string,
-    workspaceFingerprint: string,
-  ): void {
-    if (
-      !requiredString(openCodeSessionId) ||
-      !HASH_PATTERN.test(workspaceFingerprint)
-    )
-      throw new RegistryValidationError();
+  private assertLookup(openCodeSessionId: string, workspaceFingerprint: string): void {
+    if (!requiredString(openCodeSessionId) || !HASH_PATTERN.test(workspaceFingerprint)) throw new RegistryValidationError();
   }
 
   private entryPath(openCodeSessionId: string): string {
@@ -588,11 +421,7 @@ export class SessionRegistry {
     let descriptor: number | undefined;
     try {
       descriptor = openSync(temporary, "wx", 0o600);
-      writeFileSync(
-        descriptor,
-        `${JSON.stringify({ version: REGISTRY_VERSION, entry })}\n`,
-        "utf8",
-      );
+      writeFileSync(descriptor, `${JSON.stringify({ version: REGISTRY_VERSION, entry })}\n`, "utf8");
       fsyncSync(descriptor);
       closeSync(descriptor);
       descriptor = undefined;
@@ -601,17 +430,9 @@ export class SessionRegistry {
       syncDirectory(this.directory);
     } catch {
       if (descriptor !== undefined) {
-        try {
-          closeSync(descriptor);
-        } catch {
-          /* preserve the original storage failure */
-        }
+        try { closeSync(descriptor); } catch { /* preserve the original storage failure */ }
       }
-      try {
-        unlinkSync(temporary);
-      } catch {
-        /* best-effort temp cleanup */
-      }
+      try { unlinkSync(temporary); } catch { /* best-effort temp cleanup */ }
       throw new RegistryStorageError();
     }
   }
@@ -634,10 +455,5 @@ function joinWin32(base: string, child: string): string {
 }
 
 function isMissingFile(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "ENOENT"
-  );
+  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
