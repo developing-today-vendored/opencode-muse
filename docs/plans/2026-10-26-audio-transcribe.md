@@ -26,7 +26,7 @@ dishonest labeling plus unverified server behavior.
    Multiple clips transcribe sequentially, each labeled separately.
 2. The transcript enters the turn as declared text, never as
    user-typed prose, e.g. `[Transcription of attached <name>
-   (<mediaType>, <bytes>): "<transcript>"]`.
+(<mediaType>, <bytes>): "<transcript>"]`.
 3. Any transcription failure (nonzero exit, empty output on nonempty
    input, timeout, missing CLI) fails the turn with a narrow bridge
    error naming the clip and the cause. Attached content is never
@@ -52,17 +52,17 @@ Contract is clean and machine-readable:
 - Unreadable input (missing file, empty file, random bytes, text
   renamed to `.mp3`): exit 3, `error: ...` on stderr, stdout carries
   only a bare newline. Message shapes observed: `unreadable clip
-  <FILE>: No such file or directory (os error 2)`, `the file is
-  empty`, `ffmpeg exited 183: ... Invalid data found when processing
-  input`.
+<FILE>: No such file or directory (os error 2)`, `the file is
+empty`, `ffmpeg exited 183: ... Invalid data found when processing
+input`.
 - Audible but wordless input (silence, pure tone): exit 7,
   `error: no words heard: voice session closed before final
-  transcript` on stderr.
+transcript` on stderr.
 - Latency ≈ 0.7x clip duration (2.8s clip → 2.1s; 8.5s clip →
   6.1s). Proposed spawn timeout: `max(60s, 3x clip duration)` from
   the decoded header — generous, still bounded.
 - Transcript text is nondeterministic across runs (observed `The
-  quick...` vs `The Quick...` on identical bytes). Never assert
+quick...` vs `The Quick...` on identical bytes). Never assert
   exact-match on transcript content in tests; match case-insensitively
   or on word sets.
 - Billing: resolved per [official subscription

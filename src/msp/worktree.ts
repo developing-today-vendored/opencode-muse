@@ -9,7 +9,8 @@ import { MspCommandRejectedError } from "../errors.js";
  * with a conversational notice — never a failure.
  */
 
-export type WorktreeStart = { mode: "create"; baseRef?: string } | { mode: "existing"; path: string };
+export type WorktreeStart =
+  { mode: "create"; baseRef?: string } | { mode: "existing"; path: string };
 
 export interface ManagedWorktree {
   path?: string;
@@ -23,16 +24,24 @@ export interface ManagedWorktree {
  * worktree parameter (non-git checkouts and untrusted workspaces surface
  * under server-chosen kinds), so this set only documents the taxonomy.
  */
-const WORKTREE_FALLBACK_KINDS = new Set(["experimentalRequired", "capabilityRequired", "workspaceNotTrusted"]);
+const WORKTREE_FALLBACK_KINDS = new Set([
+  "experimentalRequired",
+  "capabilityRequired",
+  "workspaceNotTrusted",
+]);
 
 const FALLBACK_PHRASES: Record<string, string> = {
-  experimentalRequired: "this host does not serve the experimental worktree surface",
+  experimentalRequired:
+    "this host does not serve the experimental worktree surface",
   capabilityRequired: "the worktree capability was not granted",
   workspaceNotTrusted: "this workspace is not trusted",
 };
 
 export function isWorktreeUnsupportedRejection(error: unknown): boolean {
-  return error instanceof MspCommandRejectedError && WORKTREE_FALLBACK_KINDS.has(error.mspKind);
+  return (
+    error instanceof MspCommandRejectedError &&
+    WORKTREE_FALLBACK_KINDS.has(error.mspKind)
+  );
 }
 
 export function fallbackPhrase(kind: string): string {
@@ -49,7 +58,10 @@ function entryList(value: unknown): WorktreeListEntry[] {
   if (typeof value !== "object" || value === null) return [];
   const worktrees = (value as { worktrees?: unknown }).worktrees;
   if (!Array.isArray(worktrees)) return [];
-  return worktrees.filter((entry): entry is WorktreeListEntry => typeof entry === "object" && entry !== null);
+  return worktrees.filter(
+    (entry): entry is WorktreeListEntry =>
+      typeof entry === "object" && entry !== null,
+  );
 }
 
 function sessionIdsOf(entry: WorktreeListEntry): string[] {
@@ -58,17 +70,27 @@ function sessionIdsOf(entry: WorktreeListEntry): string[] {
 }
 
 /** The caller's own worktree, matched by live session id. */
-export function findOwnWorktree(listResult: unknown, sessionId: string): { path: string; branch?: string } | undefined {
+export function findOwnWorktree(
+  listResult: unknown,
+  sessionId: string,
+): { path: string; branch?: string } | undefined {
   for (const entry of entryList(listResult)) {
     if (typeof entry.path !== "string") continue;
     if (!sessionIdsOf(entry).includes(sessionId)) continue;
-    return { path: entry.path, branch: typeof entry.branch === "string" ? entry.branch : undefined };
+    return {
+      path: entry.path,
+      branch: typeof entry.branch === "string" ? entry.branch : undefined,
+    };
   }
   return undefined;
 }
 
 /** Other live sessions bound to the user's checkout (redirect signal). */
-export function countSharedSessions(listResult: unknown, workspaceRoot: string, ownSessionId: string): number {
+export function countSharedSessions(
+  listResult: unknown,
+  workspaceRoot: string,
+  ownSessionId: string,
+): number {
   let count = 0;
   for (const entry of entryList(listResult)) {
     if (entry.path !== workspaceRoot) continue;
@@ -92,7 +114,9 @@ export function composeWorktreeNotices(notices: WorktreeNotices): string[] {
   if (notices.worktree?.path) {
     lines.push(
       `[Muse session workspace: ${notices.worktree.path}` +
-        (notices.worktree.branch ? ` (worktree, branch ${notices.worktree.branch})` : " (worktree)") +
+        (notices.worktree.branch
+          ? ` (worktree, branch ${notices.worktree.branch})`
+          : " (worktree)") +
         `, branched from ${notices.workspaceRoot}. Merge back through normal source control; this bridge never auto-merges.]`,
     );
   }
@@ -112,7 +136,10 @@ export function composeWorktreeNotices(notices: WorktreeNotices): string[] {
 }
 
 /** PDF staging (#33) follows the session onto its worktree. */
-export function resolveStagingRoot(worktreePath: string | undefined, directory: string): string {
+export function resolveStagingRoot(
+  worktreePath: string | undefined,
+  directory: string,
+): string {
   return worktreePath ?? directory;
 }
 
@@ -122,13 +149,22 @@ export function pendingFirstTurnNotices(
   previousTranscriptFingerprints: readonly string[],
   compacted: boolean,
 ): string[] {
-  if (!sessionNotices?.length || compacted || previousTranscriptFingerprints.length > 0) return [];
+  if (
+    !sessionNotices?.length ||
+    compacted ||
+    previousTranscriptFingerprints.length > 0
+  )
+    return [];
   return [...sessionNotices];
 }
 
 export interface WorktreeVcs {
   baseCommit(workspaceRoot: string): Promise<string | undefined>;
-  isEmptyForPurge(path: string, branch: string, baseCommit: string): Promise<boolean>;
+  isEmptyForPurge(
+    path: string,
+    branch: string,
+    baseCommit: string,
+  ): Promise<boolean>;
   remove(path: string): Promise<void>;
 }
 
@@ -144,15 +180,25 @@ function runGit(args: string[], cwd: string): Promise<string> {
 export const defaultWorktreeVcs: WorktreeVcs = {
   async baseCommit(workspaceRoot: string): Promise<string | undefined> {
     try {
-      return (await runGit(["rev-parse", "HEAD"], workspaceRoot)).trim() || undefined;
+      return (
+        (await runGit(["rev-parse", "HEAD"], workspaceRoot)).trim() || undefined
+      );
     } catch {
       return undefined;
     }
   },
-  async isEmptyForPurge(path: string, branch: string, baseCommit: string): Promise<boolean> {
+  async isEmptyForPurge(
+    path: string,
+    branch: string,
+    baseCommit: string,
+  ): Promise<boolean> {
     try {
-      if ((await runGit(["status", "--porcelain"], path)).trim() !== "") return false;
-      return (await runGit(["rev-parse", "--verify", branch], path)).trim() === baseCommit;
+      if ((await runGit(["status", "--porcelain"], path)).trim() !== "")
+        return false;
+      return (
+        (await runGit(["rev-parse", "--verify", branch], path)).trim() ===
+        baseCommit
+      );
     } catch {
       return false;
     }
@@ -172,9 +218,17 @@ export async function purgeWorktreeIfEmpty(
   vcs: WorktreeVcs,
   worktree: ManagedWorktree | undefined,
 ): Promise<"purged" | "kept" | "skipped"> {
-  if (!worktree?.path || !worktree.branch || !worktree.baseSha) return "skipped";
+  if (!worktree?.path || !worktree.branch || !worktree.baseSha)
+    return "skipped";
   try {
-    if (!(await vcs.isEmptyForPurge(worktree.path, worktree.branch, worktree.baseSha))) return "kept";
+    if (
+      !(await vcs.isEmptyForPurge(
+        worktree.path,
+        worktree.branch,
+        worktree.baseSha,
+      ))
+    )
+      return "kept";
     await vcs.remove(worktree.path);
     return "purged";
   } catch {

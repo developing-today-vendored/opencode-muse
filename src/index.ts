@@ -5,7 +5,9 @@ import { createProviderPlugin } from "./provider.js";
 export function createMuse() {
   return {
     languageModel(_modelID: string) {
-      throw new Error("opencode-muse: language hook did not engage (OpenCode seam drift?)");
+      throw new Error(
+        "opencode-muse: language hook did not engage (OpenCode seam drift?)",
+      );
     },
   };
 }

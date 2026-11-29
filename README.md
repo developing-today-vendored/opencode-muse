@@ -67,11 +67,11 @@ The billing lane is a plain process environment variable read once when the
 plugin loads (it is not an `opencode.json` field — probed on OpenCode 2.1.4,
 plugin options arrive empty):
 
-| Value | Meaning |
-|---|---|
+| Value           | Meaning                                         |
+| --------------- | ----------------------------------------------- |
 | unset (default) | Request the Contributor lane, like the Muse TUI |
-| `on` | Same as the default, explicit |
-| `off` | Request the Standard lane |
+| `on`            | Same as the default, explicit                   |
+| `off`           | Request the Standard lane                       |
 
 ```sh
 # One session on the Standard lane:

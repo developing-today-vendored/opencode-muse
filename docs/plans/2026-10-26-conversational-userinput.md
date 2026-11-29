@@ -10,16 +10,16 @@ workaround, retired the same way.
 ## Protocol facts (verified in pinned schema)
 
 - Request (server→us): `userInput/request` with `{userInputId, sessionId,
-  turnId, toolCallId, toolName?, questions[{id, header, question,
-  options[{label, description?, preview?}], selection{mode, minSelections?,
-  maxSelections?}}], autoResolutionMs?, ...}`. Every question REQUIRES
+turnId, toolCallId, toolName?, questions[{id, header, question,
+options[{label, description?, preview?}], selection{mode, minSelections?,
+maxSelections?}}], autoResolutionMs?, ...}`. Every question REQUIRES
   options — the surface is choice-shaped throughout.
 - Events: `userInput/requested`, `userInput/engaged`, `userInput/settled`.
 - Answer (us→server): `userInput/answer` with `{answers[{questionId,
-  selectedLabel?, selectedLabels?, freeText?, note?}], commandId,
-  sessionId, userInputId}`.
+selectedLabel?, selectedLabels?, freeText?, note?}], commandId,
+sessionId, userInputId}`.
 - Fail-closed verbs (us→server): `userInput/cancel {commandId, sessionId,
-  userInputId, reason?}` and `userInput/interrupt`. Cancel is the
+userInputId, reason?}` and `userInput/interrupt`. Cancel is the
   deny-analogue — protocol-native, no invention.
 - The server may settle on its own (`autoResolutionMs`); a late answer must
   drop as stale via the settled event, never double-answer.

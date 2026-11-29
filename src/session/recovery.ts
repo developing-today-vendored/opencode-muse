@@ -47,8 +47,9 @@ function formatAge(ageMs: number): string {
  * unknown turn, and it cannot stop a still-running orphan elsewhere.
  */
 export function renderRecoveryPrompt(block: RecoveryBlock): string {
-  const lines = RECOVERY_CHOICES.map((choice, index) =>
-    `${"ABCD"[index] ?? "?"}. ${choice.label}`);
+  const lines = RECOVERY_CHOICES.map(
+    (choice, index) => `${"ABCD"[index] ?? "?"}. ${choice.label}`,
+  );
   return `**Recovery needed** (opencode-muse bridge message, not the model): the previous turn (${block.method}, stuck for ${formatAge(block.ageMs)}) has an unknown outcome — it may or may not have run.\n${lines.join("\n")}\nReply A to abandon it and restart fresh (Muse-side history is dropped; re-prompt afterwards), or B to keep waiting. Reply with one option (letter, number, or name). Anything else keeps waiting.`;
 }
 
