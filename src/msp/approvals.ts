@@ -18,8 +18,7 @@ function validChoices(choices: readonly unknown[]): ValidApprovalChoice[] {
     if (typeof entry !== "object" || entry === null) continue;
     const candidate = entry as Record<string, unknown>;
     if (typeof candidate.choiceId !== "string") continue;
-    if (candidate.decision !== "approve" && candidate.decision !== "reject")
-      continue;
+    if (candidate.decision !== "approve" && candidate.decision !== "reject") continue;
     if (typeof candidate.scope !== "string") continue;
     valid.push({
       choiceId: candidate.choiceId,
@@ -30,9 +29,7 @@ function validChoices(choices: readonly unknown[]): ValidApprovalChoice[] {
   return valid;
 }
 
-function singleChoiceId(
-  choices: readonly ValidApprovalChoice[],
-): string | null {
+function singleChoiceId(choices: readonly ValidApprovalChoice[]): string | null {
   return choices.length === 1 ? choices[0].choiceId : null;
 }
 
@@ -69,16 +66,10 @@ export interface ApprovalRequestParams {
  * object and a legacy string for the same stage resolve identically, so a
  * notification always finds the parked request it announces.
  */
-export function approvalStageKey(
-  approvalId: string,
-  requirementId: unknown,
-): string | null {
+export function approvalStageKey(approvalId: string, requirementId: unknown): string | null {
   if (typeof requirementId === "object" && requirementId !== null) {
     const ref = requirementId as Record<string, unknown>;
-    if (
-      typeof ref.approvalId === "string" &&
-      typeof ref.sourceIndex === "number"
-    ) {
+    if (typeof ref.approvalId === "string" && typeof ref.sourceIndex === "number") {
       return `${ref.approvalId}:${ref.sourceIndex}`;
     }
     return null;
@@ -99,23 +90,19 @@ function asApprovalRequestParams(value: unknown): ApprovalRequestParams | null {
   if (typeof value !== "object" || value === null) return null;
   const params = value as Record<string, unknown>;
   if (typeof params.approvalId !== "string") return null;
-  if (approvalStageKey(params.approvalId, params.currentRequirementId) === null)
-    return null;
+  if (approvalStageKey(params.approvalId, params.currentRequirementId) === null) return null;
   if (!Array.isArray(params.availableChoices)) return null;
   if (typeof params.sessionId !== "string") return null;
   if (typeof params.turnId !== "string") return null;
   if (typeof params.toolCallId !== "string") return null;
   return {
     approvalId: params.approvalId,
-    currentRequirementId: params.currentRequirementId as
-      string | ApprovalRequirementId,
+    currentRequirementId: params.currentRequirementId as string | ApprovalRequirementId,
     availableChoices: params.availableChoices,
     sessionId: params.sessionId,
     turnId: params.turnId,
     toolCallId: params.toolCallId,
-    ...(typeof params.toolName === "string"
-      ? { toolName: params.toolName }
-      : {}),
+    ...(typeof params.toolName === "string" ? { toolName: params.toolName } : {}),
   };
 }
 
@@ -157,16 +144,13 @@ export interface ConversationalChoice {
  * closed with nothing to pick. Choice ids stay verbatim, and matching still
  * requires an exact letter, number, or name — ambiguity never approves.
  */
-export function conversationalChoices(
-  availableChoices: readonly unknown[],
-): ConversationalChoice[] {
+export function conversationalChoices(availableChoices: readonly unknown[]): ConversationalChoice[] {
   const choices: ConversationalChoice[] = [];
   for (const entry of availableChoices) {
     if (typeof entry !== "object" || entry === null) continue;
     const candidate = entry as Record<string, unknown>;
     if (typeof candidate.choiceId !== "string") continue;
-    if (typeof candidate.label !== "string" || candidate.label.trim() === "")
-      continue;
+    if (typeof candidate.label !== "string" || candidate.label.trim() === "") continue;
     if (typeof candidate.scope !== "string") continue;
     choices.push({
       choiceId: candidate.choiceId,
@@ -180,11 +164,7 @@ export function conversationalChoices(
     const candidate = entry as Record<string, unknown>;
     if (typeof candidate.choiceId !== "string") continue;
     const derived =
-      candidate.decision === "approve"
-        ? "Approve"
-        : candidate.decision === "reject"
-          ? "Deny"
-          : candidate.choiceId;
+      candidate.decision === "approve" ? "Approve" : candidate.decision === "reject" ? "Deny" : candidate.choiceId;
     choices.push({
       choiceId: candidate.choiceId,
       label: derived,
@@ -207,10 +187,7 @@ function normalizeChoiceText(value: string): string {
  * the caller re-asks once, then fails closed. Ambiguity never resolves to an
  * approval. Generic over the choice shape so userInput options reuse it.
  */
-export function matchConversationalChoice<T extends { label: string }>(
-  choices: readonly T[],
-  input: string,
-): T | null {
+export function matchConversationalChoice<T extends { label: string }>(choices: readonly T[], input: string): T | null {
   const wanted = normalizeChoiceText(input);
   if (wanted === "") return null;
   let matched: T | null = null;
@@ -242,21 +219,14 @@ export function renderConversationalApprovalPrompt(input: {
   attempt: number;
   received?: string;
 }): string {
-  const action = input.toolName
-    ? `Muse wants to run \`${input.toolName}\`.`
-    : "Muse wants to perform an action.";
+  const action = input.toolName ? `Muse wants to run \`${input.toolName}\`.` : "Muse wants to perform an action.";
   const lines = input.choices.map(
-    (choice, index) =>
-      `${CHOICE_LETTERS[index] ?? "?"}. ${choice.label} (${choice.scope})`,
+    (choice, index) => `${CHOICE_LETTERS[index] ?? "?"}. ${choice.label} (${choice.scope})`,
   );
-  const contract =
-    "Reply with one option (letter, number, or name). Anything else is asked once more, then denied.";
+  const contract = "Reply with one option (letter, number, or name). Anything else is asked once more, then denied.";
   const header = `**Approval needed** (opencode-muse bridge message, not the model): ${action}`;
   if (input.attempt > 0 && input.received !== undefined) {
-    const quoted =
-      input.received.length > 200
-        ? `${input.received.slice(0, 200)}…`
-        : input.received;
+    const quoted = input.received.length > 200 ? `${input.received.slice(0, 200)}…` : input.received;
     return `${header}\nI didn't understand "${quoted}" — reply with one of:\n${lines.join("\n")}\n${contract}`;
   }
   return `${header}\n${lines.join("\n")}\n${contract}`;
@@ -290,13 +260,9 @@ export class ApprovalExchange {
 
   requestApproval(params: unknown): Promise<ApprovalVerdict> {
     const parsed = asApprovalRequestParams(params);
-    if (parsed === null)
-      return Promise.reject(new Error("unroutable-approval-request"));
+    if (parsed === null) return Promise.reject(new Error("unroutable-approval-request"));
     // Validated above: the key always resolves.
-    const stageKey = approvalStageKey(
-      parsed.approvalId,
-      parsed.currentRequirementId,
-    )!;
+    const stageKey = approvalStageKey(parsed.approvalId, parsed.currentRequirementId)!;
     if (this.decided.has(stageKey)) {
       return Promise.resolve({ alreadyDecided: true as const, params: parsed });
     }
@@ -324,15 +290,10 @@ export class ApprovalExchange {
     });
     const pending: PendingApproval = {
       approvalId: parsed.approvalId,
-      stages: new Map([
-        [stageKey, { params: parsed, resolve: resolveStage, promise }],
-      ]),
+      stages: new Map([[stageKey, { params: parsed, resolve: resolveStage, promise }]]),
       timer: undefined,
     };
-    pending.timer = setTimeout(
-      () => this.timeOut(parsed.approvalId),
-      this.options.timeoutMs,
-    );
+    pending.timer = setTimeout(() => this.timeOut(parsed.approvalId), this.options.timeoutMs);
     this.pending.set(parsed.approvalId, pending);
     return promise;
   }
@@ -397,9 +358,7 @@ export class ApprovalExchange {
         approvalId: pending.approvalId,
         requirementId: latestKey,
         choices: conversationalChoices(latest.params.availableChoices),
-        ...(typeof latest.params.toolName === "string"
-          ? { toolName: latest.params.toolName }
-          : {}),
+        ...(typeof latest.params.toolName === "string" ? { toolName: latest.params.toolName } : {}),
         turnId: latest.params.turnId,
       });
     }
@@ -432,20 +391,12 @@ export class ApprovalExchange {
   }
 }
 
-export function selectApprovalChoiceId(
-  choices: readonly unknown[],
-  approved: boolean,
-): string | null {
+export function selectApprovalChoiceId(choices: readonly unknown[], approved: boolean): string | null {
   const valid = validChoices(choices);
   const wantedDecision = approved ? "approve" : "reject";
-  const once = valid.filter(
-    (choice) => choice.decision === wantedDecision && choice.scope === "once",
-  );
+  const once = valid.filter((choice) => choice.decision === wantedDecision && choice.scope === "once");
   if (once.length === 1) return once[0].choiceId;
   if (once.length > 1) return null;
-  const session = valid.filter(
-    (choice) =>
-      choice.decision === wantedDecision && choice.scope === "session",
-  );
+  const session = valid.filter((choice) => choice.decision === wantedDecision && choice.scope === "session");
   return singleChoiceId(session);
 }

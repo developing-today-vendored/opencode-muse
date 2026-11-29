@@ -1,29 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WorkspaceLock } from "../../src/session/workspace-lock.js";
-import {
-  RegistryValidationError,
-  WorkspaceBusyError,
-  WorkspaceLockCorruptError,
-} from "../../src/errors.js";
+import { RegistryValidationError, WorkspaceBusyError, WorkspaceLockCorruptError } from "../../src/errors.js";
 
 const roots: string[] = [];
 const workspaceA = "a".repeat(64);
 const workspaceB = "b".repeat(64);
 
 afterEach(() => {
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
 function makeRoot(): string {
@@ -41,10 +28,7 @@ describe("WorkspaceLock", () => {
 
     expect(statSync(join(root, "locks")).mode & 0o777).toBe(0o700);
     expect(statSync(file).mode & 0o777).toBe(0o600);
-    const record = JSON.parse(readFileSync(file, "utf8")) as Record<
-      string,
-      unknown
-    >;
+    const record = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     expect(record.workspaceFingerprint).toBe(workspaceA);
     expect(JSON.stringify(record)).not.toContain("/workspace");
     await Promise.all([lease.release(), lease.release()]);
@@ -64,14 +48,8 @@ describe("WorkspaceLock", () => {
 
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
-    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(
-      WorkspaceBusyError,
-    );
-    await (
-      fulfilled[0] as PromiseFulfilledResult<
-        Awaited<ReturnType<typeof first.acquire>>
-      >
-    ).value.release();
+    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(WorkspaceBusyError);
+    await (fulfilled[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof first.acquire>>>).value.release();
   });
 
   test("workspaceLock.independentWorkspacesDoNotBlockEachOther", async () => {
@@ -103,10 +81,7 @@ describe("WorkspaceLock", () => {
       isProcessAlive: () => false,
     });
     const lease = await staleRecovering.acquire(workspaceA, "ses_new");
-    expect(
-      JSON.parse(readFileSync(join(locks, `${workspaceA}.lock`), "utf8"))
-        .openCodeSessionId,
-    ).toBe("ses_new");
+    expect(JSON.parse(readFileSync(join(locks, `${workspaceA}.lock`), "utf8")).openCodeSessionId).toBe("ses_new");
     expect(existsSync(join(locks, `${workspaceA}.lock.reclaim`))).toBe(false);
     await lease.release();
 
@@ -126,9 +101,7 @@ describe("WorkspaceLock", () => {
       stateDirectory: root,
       isProcessAlive: () => true,
     });
-    await expect(
-      liveCheck.acquire(workspaceA, "ses_waiting"),
-    ).rejects.toBeInstanceOf(WorkspaceBusyError);
+    await expect(liveCheck.acquire(workspaceA, "ses_waiting")).rejects.toBeInstanceOf(WorkspaceBusyError);
   });
 
   test("workspaceLock.doesNotReleaseAReplacedOwnerLock", async () => {
@@ -150,9 +123,7 @@ describe("WorkspaceLock", () => {
     );
 
     await lease.release();
-    expect(JSON.parse(readFileSync(file, "utf8")).ownerToken).toBe(
-      "replacement-token",
-    );
+    expect(JSON.parse(readFileSync(file, "utf8")).ownerToken).toBe("replacement-token");
   });
 
   test("workspaceLock.rejectsMalformedExistingLockWithoutAssumingItIsStale", async () => {
@@ -163,12 +134,9 @@ describe("WorkspaceLock", () => {
       mode: 0o600,
     });
 
-    await expect(
-      new WorkspaceLock({ stateDirectory: root }).acquire(
-        workspaceA,
-        "ses_new",
-      ),
-    ).rejects.toBeInstanceOf(WorkspaceLockCorruptError);
+    await expect(new WorkspaceLock({ stateDirectory: root }).acquire(workspaceA, "ses_new")).rejects.toBeInstanceOf(
+      WorkspaceLockCorruptError,
+    );
   });
 
   test("workspaceLock.serializesCompetingStaleOwnerRecovery", async () => {
@@ -199,16 +167,12 @@ describe("WorkspaceLock", () => {
       first.acquire(workspaceA, "ses_first"),
       second.acquire(workspaceA, "ses_second"),
     ]);
-    expect(
-      results.filter((result) => result.status === "fulfilled"),
-    ).toHaveLength(1);
-    expect(
-      results.filter((result) => result.status === "rejected"),
-    ).toHaveLength(1);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
     const lease = (
-      results.find(
-        (result) => result.status === "fulfilled",
-      ) as PromiseFulfilledResult<Awaited<ReturnType<typeof first.acquire>>>
+      results.find((result) => result.status === "fulfilled") as PromiseFulfilledResult<
+        Awaited<ReturnType<typeof first.acquire>>
+      >
     ).value;
     await lease.release();
   });

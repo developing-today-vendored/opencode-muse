@@ -2,21 +2,14 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  Connection,
-  EXPECTED_SCHEMA_FINGERPRINT,
-  type MspHandshake,
-} from "@muse-code/sdk";
+import { Connection, EXPECTED_SCHEMA_FINGERPRINT, type MspHandshake } from "@muse-code/sdk";
 import { MspHost } from "../../src/msp/host.js";
 import { MuseRecoveryChoiceRequiredError } from "../../src/errors.js";
 import { SessionRegistry } from "../../src/session/registry.js";
 import { WorkspaceLock } from "../../src/session/workspace-lock.js";
 import { MuseSessionManager } from "../../src/session/manager.js";
 import { FakeMspTransport } from "../helpers/fake-msp.ts";
-import {
-  MspCommandTimeoutError,
-  WorkspaceBusyError,
-} from "../../src/errors.js";
+import { MspCommandTimeoutError, WorkspaceBusyError } from "../../src/errors.js";
 import { createMuseLanguageModel } from "../../src/model/language-model.js";
 import { addRequestContextHeaders } from "../../src/model/context.js";
 import { openCodeModelId } from "../../src/catalog.js";
@@ -26,8 +19,7 @@ import type { MuseSessionHost } from "../../src/session/manager.js";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
 function makeRoot(): string {
@@ -145,30 +137,18 @@ describe("Muse session crash recovery", () => {
     const directory = join(root, "project");
     mkdirSync(directory);
     const first = createManager(root);
-    const binding = await first.manager.resolveSession(
-      requestContext("ses_oc_recovery", directory),
-    );
-    await binding.recordTurnAccepted?.(
-      "018f4f17-9c2a-7c1a-a0fd-67a19db5d1f1",
-      "turn-uncertain",
-    );
+    const binding = await first.manager.resolveSession(requestContext("ses_oc_recovery", directory));
+    await binding.recordTurnAccepted?.("018f4f17-9c2a-7c1a-a0fd-67a19db5d1f1", "turn-uncertain");
     await binding.updateCursor?.("cursor-mid-stream");
     await binding.release?.();
     await first.manager.close();
 
     const restarted = createManager(root);
-    await expect(
-      restarted.manager.resolveSession(
-        requestContext("ses_oc_recovery", directory),
-      ),
-    ).rejects.toBeInstanceOf(MuseRecoveryChoiceRequiredError);
+    await expect(restarted.manager.resolveSession(requestContext("ses_oc_recovery", directory))).rejects.toBeInstanceOf(
+      MuseRecoveryChoiceRequiredError,
+    );
     expect(restarted.hostCount).toBe(0);
-    expect(
-      restarted.calls.some(
-        (call) =>
-          call.method === "session/start" || call.method === "turn/start",
-      ),
-    ).toBe(false);
+    expect(restarted.calls.some((call) => call.method === "session/start" || call.method === "turn/start")).toBe(false);
     await restarted.manager.close();
   });
 
@@ -177,29 +157,21 @@ describe("Muse session crash recovery", () => {
     const directory = join(root, "project");
     mkdirSync(directory);
     const first = createManager(root);
-    const binding = await first.manager.resolveSession(
-      requestContext("ses_oc_idle", directory),
-    );
+    const binding = await first.manager.resolveSession(requestContext("ses_oc_idle", directory));
     await binding.updateCursor?.("cursor-last-observed");
     const museSessionId = binding.sessionId;
     await binding.release?.();
     await first.manager.close();
 
     const restarted = createManager(root);
-    const resumed = await restarted.manager.resolveSession(
-      requestContext("ses_oc_idle", directory),
-    );
+    const resumed = await restarted.manager.resolveSession(requestContext("ses_oc_idle", directory));
 
     expect(resumed.sessionId).toBe(museSessionId);
-    expect(
-      restarted.calls.find((call) => call.method === "session/resume")?.params,
-    ).toMatchObject({
+    expect(restarted.calls.find((call) => call.method === "session/resume")?.params).toMatchObject({
       sessionId: museSessionId,
       cursor: "cursor-last-observed",
     });
-    expect(
-      restarted.calls.some((call) => call.method === "session/start"),
-    ).toBe(false);
+    expect(restarted.calls.some((call) => call.method === "session/start")).toBe(false);
     await resumed.release?.();
     await restarted.manager.close();
   });
@@ -209,25 +181,15 @@ describe("Muse session crash recovery", () => {
     const directory = join(root, "project");
     mkdirSync(directory);
     const manager = createManager(root);
-    const parent = await manager.manager.resolveSession(
-      requestContext("ses_oc_parent", directory),
-    );
+    const parent = await manager.manager.resolveSession(requestContext("ses_oc_parent", directory));
     const parentMuseSession = parent.sessionId;
     await parent.release?.();
-    const child = await manager.manager.resolveSession(
-      requestContext("ses_oc_child", directory),
-    );
+    const child = await manager.manager.resolveSession(requestContext("ses_oc_child", directory));
 
     expect(child.sessionId).not.toBe(parentMuseSession);
-    expect(
-      manager.calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(2);
-    expect(manager.calls.some((call) => call.method === "session/fork")).toBe(
-      false,
-    );
-    expect(manager.calls.some((call) => call.method === "turn/start")).toBe(
-      false,
-    );
+    expect(manager.calls.filter((call) => call.method === "session/start")).toHaveLength(2);
+    expect(manager.calls.some((call) => call.method === "session/fork")).toBe(false);
+    expect(manager.calls.some((call) => call.method === "turn/start")).toBe(false);
     await child.release?.();
     await manager.manager.close();
   });
@@ -249,8 +211,7 @@ describe("Muse session crash recovery", () => {
             session: { sessionId: "ses_muse_uncertain", activeTurnId: null },
             viewCursor: "cursor-start",
           };
-        if (method === "session/setModel")
-          return { commandId: params.commandId, status: "accepted" };
+        if (method === "session/setModel") return { commandId: params.commandId, status: "accepted" };
         if (method === "turn/start") {
           turnStarts += 1;
           throw new MspCommandTimeoutError(method, 5);
@@ -266,11 +227,7 @@ describe("Muse session crash recovery", () => {
             return {
               next: () =>
                 new Promise<IteratorResult<never>>((resolve) => {
-                  signal?.addEventListener(
-                    "abort",
-                    () => resolve({ done: true, value: undefined }),
-                    { once: true },
-                  );
+                  signal?.addEventListener("abort", () => resolve({ done: true, value: undefined }), { once: true });
                 }),
               async return() {
                 return {
@@ -337,15 +294,14 @@ describe("Muse session crash recovery", () => {
         ],
       } as never),
     ).rejects.toBeInstanceOf(MspCommandTimeoutError);
-    await expect(
-      manager.resolveSession(requestContext("ses_oc_other", directory)),
-    ).rejects.toBeInstanceOf(WorkspaceBusyError);
+    await expect(manager.resolveSession(requestContext("ses_oc_other", directory))).rejects.toBeInstanceOf(
+      WorkspaceBusyError,
+    );
     expect(
       (
         await registry.get(
           "ses_oc_timeout",
-          (await registry.getForOpenCodeSession("ses_oc_timeout"))!
-            .workspaceFingerprint,
+          (await registry.getForOpenCodeSession("ses_oc_timeout"))!.workspaceFingerprint,
         )
       )?.pendingCommands,
     ).toHaveProperty("018f4f17-9c2a-7c1a-a0fd-67a19db5d200");
@@ -359,9 +315,9 @@ describe("Muse session crash recovery", () => {
         return host;
       },
     });
-    await expect(
-      restarted.resolveSession(requestContext("ses_oc_timeout", directory)),
-    ).rejects.toBeInstanceOf(MuseRecoveryChoiceRequiredError);
+    await expect(restarted.resolveSession(requestContext("ses_oc_timeout", directory))).rejects.toBeInstanceOf(
+      MuseRecoveryChoiceRequiredError,
+    );
     expect(hostCreations).toBe(1);
     expect(turnStarts).toBe(1);
     await restarted.close();

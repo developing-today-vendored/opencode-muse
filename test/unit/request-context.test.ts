@@ -1,9 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  MUSE_CONTEXT_HEADERS,
-  addRequestContextHeaders,
-  readRequestContext,
-} from "../../src/model/context.js";
+import { MUSE_CONTEXT_HEADERS, addRequestContextHeaders, readRequestContext } from "../../src/model/context.js";
 import { openCodeModelId } from "../../src/catalog.js";
 import type { MuseModelSelection } from "../../src/types.js";
 
@@ -30,9 +26,7 @@ describe("request context", () => {
       headers,
     };
 
-    expect(
-      addRequestContextHeaders(headers, request, "/workspace/project"),
-    ).toBe(true);
+    expect(addRequestContextHeaders(headers, request, "/workspace/project")).toBe(true);
     expect(headers.authorization).toBe("untouched");
     const context = readRequestContext({ headers }, index);
     expect(context).toMatchObject({
@@ -85,18 +79,14 @@ describe("request context", () => {
       [MUSE_CONTEXT_HEADERS.modelID]: "not-in-catalog",
       [MUSE_CONTEXT_HEADERS.providerID]: "muse",
     };
-    expect(
-      readRequestContext({ headers: unknownHeaders }, index),
-    ).toMatchObject({ code: "unknown-model" });
+    expect(readRequestContext({ headers: unknownHeaders }, index)).toMatchObject({ code: "unknown-model" });
 
     const variantHeaders = {
       ...unknownHeaders,
       [MUSE_CONTEXT_HEADERS.modelID]: modelId,
       [MUSE_CONTEXT_HEADERS.variant]: "ultra",
     };
-    expect(
-      readRequestContext({ headers: variantHeaders }, index),
-    ).toMatchObject({ code: "unsupported-variant" });
+    expect(readRequestContext({ headers: variantHeaders }, index)).toMatchObject({ code: "unsupported-variant" });
   });
 
   test("context.resolvesOpenCodeDefaultVariantToModelDefaultEffort", () => {
@@ -124,8 +114,7 @@ describe("request context", () => {
     // the Muse row declares no defaultReasoningEffort, the turn runs on Muse's
     // own default effort instead of failing the OpenCode request loop.
     const noDefault: MuseModelSelection = { ...selection };
-    delete (noDefault as { defaultReasoningEffort?: string })
-      .defaultReasoningEffort;
+    delete (noDefault as { defaultReasoningEffort?: string }).defaultReasoningEffort;
     const centeredIndex = new Map([[modelId, noDefault]]);
     const headers = {
       [MUSE_CONTEXT_HEADERS.sessionID]: "ses_default",
@@ -151,14 +140,8 @@ describe("request context", () => {
       [MUSE_CONTEXT_HEADERS.modelID]: modelId,
       [MUSE_CONTEXT_HEADERS.providerID]: "muse",
     });
-    const first = readRequestContext(
-      { headers: makeHeaders("ses_a", "title") },
-      index,
-    );
-    const second = readRequestContext(
-      { headers: makeHeaders("ses_b", "compaction") },
-      index,
-    );
+    const first = readRequestContext({ headers: makeHeaders("ses_a", "title") }, index);
+    const second = readRequestContext({ headers: makeHeaders("ses_b", "compaction") }, index);
 
     expect(first).toMatchObject({ sessionID: "ses_a", kind: "title" });
     expect(second).toMatchObject({ sessionID: "ses_b", kind: "compaction" });

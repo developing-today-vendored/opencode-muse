@@ -13,13 +13,7 @@ import { createHash } from "node:crypto";
  * contract the bridge was never tested with.
  */
 
-export const SCHEMA_SECTIONS = [
-  "methods",
-  "requests",
-  "notifications",
-  "errors",
-  "capabilities",
-] as const;
+export const SCHEMA_SECTIONS = ["methods", "requests", "notifications", "errors", "capabilities"] as const;
 export type SchemaSection = (typeof SCHEMA_SECTIONS)[number];
 
 /** Methods the bridge sends. Each name verified at a call site in src (manager, provider, language-model). */
@@ -135,8 +129,7 @@ function memberName(section: SchemaSection, entry: unknown): string | null {
   if (typeof entry === "string") return entry;
   if (entry !== null && typeof entry === "object") {
     const record = entry as Record<string, unknown>;
-    if (section === "errors" && typeof record.kind === "string")
-      return record.kind;
+    if (section === "errors" && typeof record.kind === "string") return record.kind;
     if (typeof record.name === "string") return record.name;
   }
   return null;
@@ -177,41 +170,25 @@ function sectionEntries(
 }
 
 function defRecord(body: unknown): DefRecord | null {
-  if (body === null || typeof body !== "object" || Array.isArray(body))
-    return null;
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
   const record = body as Record<string, unknown>;
   const properties = record.properties;
   return {
     digest: sha256Hex(canonical(body)),
     required: stringArray(record.required),
     props:
-      properties !== null &&
-      typeof properties === "object" &&
-      !Array.isArray(properties)
+      properties !== null && typeof properties === "object" && !Array.isArray(properties)
         ? Object.keys(properties).sort()
         : null,
   };
 }
 
 /** Builds the ledger snapshot for one offline CLI schema export. */
-export function snapshotExport(
-  cliVersion: string,
-  provenance: string,
-  exp: SchemaExport,
-): SchemaSnapshot {
-  if (
-    typeof exp?.manifest?.fingerprint !== "string" ||
-    typeof exp?.manifest?.schemaVersion !== "number"
-  ) {
-    throw new Error(
-      "schema-diff: export manifest must carry a fingerprint string and numeric schemaVersion",
-    );
+export function snapshotExport(cliVersion: string, provenance: string, exp: SchemaExport): SchemaSnapshot {
+  if (typeof exp?.manifest?.fingerprint !== "string" || typeof exp?.manifest?.schemaVersion !== "number") {
+    throw new Error("schema-diff: export manifest must carry a fingerprint string and numeric schemaVersion");
   }
-  if (
-    exp.schema === null ||
-    typeof exp.schema !== "object" ||
-    Array.isArray(exp.schema)
-  ) {
+  if (exp.schema === null || typeof exp.schema !== "object" || Array.isArray(exp.schema)) {
     throw new Error("schema-diff: export schema must be an object");
   }
   const surface = {} as Record<SchemaSection, string[] | null>;
@@ -219,37 +196,20 @@ export function snapshotExport(
   const sections_digest: Record<string, string> = {};
   for (const section of SCHEMA_SECTIONS) {
     const entries = sectionEntries(section, exp.schema);
-    surface[section] =
-      entries === null ? null : entries.map((e) => e.name).sort();
-    if (
-      entries !== null &&
-      (section === "methods" ||
-        section === "requests" ||
-        section === "notifications")
-    ) {
-      member_digests[section] = Object.fromEntries(
-        entries.map((e) => [e.name, e.digest]),
-      );
+    surface[section] = entries === null ? null : entries.map((e) => e.name).sort();
+    if (entries !== null && (section === "methods" || section === "requests" || section === "notifications")) {
+      member_digests[section] = Object.fromEntries(entries.map((e) => [e.name, e.digest]));
     }
-    sections_digest[section] = sha256Hex(
-      canonical(exp.schema[section] ?? null),
-    );
+    sections_digest[section] = sha256Hex(canonical(exp.schema[section] ?? null));
   }
   const rawDefs = exp.schema.$defs;
-  if (
-    rawDefs === null ||
-    typeof rawDefs !== "object" ||
-    Array.isArray(rawDefs)
-  ) {
+  if (rawDefs === null || typeof rawDefs !== "object" || Array.isArray(rawDefs)) {
     throw new Error("schema-diff: export schema must carry a $defs object");
   }
   const defs: Record<string, DefRecord> = {};
-  for (const [name, body] of Object.entries(
-    rawDefs as Record<string, unknown>,
-  )) {
+  for (const [name, body] of Object.entries(rawDefs as Record<string, unknown>)) {
     const record = defRecord(body);
-    if (record === null)
-      throw new Error(`schema-diff: $defs member is not an object: ${name}`);
+    if (record === null) throw new Error(`schema-diff: $defs member is not an object: ${name}`);
     defs[name] = record;
   }
   sections_digest.$defs = sha256Hex(canonical(exp.schema.$defs));
@@ -267,10 +227,7 @@ export function snapshotExport(
 }
 
 /** Collects `#/$defs/<Name>` targets reachable from roots over new-side bodies. */
-export function collectRefs(
-  roots: Record<string, unknown>,
-  defs: Record<string, unknown>,
-): Set<string> {
+export function collectRefs(roots: Record<string, unknown>, defs: Record<string, unknown>): Set<string> {
   const seen = new Set<string>();
   const visit = (value: unknown): void => {
     if (typeof value === "string") {
@@ -302,22 +259,15 @@ function curatedFor(section: SchemaSection): ReadonlySet<string> {
 }
 
 function requireSurface(snap: SchemaSnapshot, which: "old" | "new"): void {
-  if (snap === null || typeof snap !== "object")
-    throw new Error(`schema-diff: ${which} snapshot is not an object`);
+  if (snap === null || typeof snap !== "object") throw new Error(`schema-diff: ${which} snapshot is not an object`);
   const surface = (snap as SchemaSnapshot).surface;
-  if (
-    surface === null ||
-    typeof surface !== "object" ||
-    Array.isArray(surface)
-  ) {
+  if (surface === null || typeof surface !== "object" || Array.isArray(surface)) {
     throw new Error(`schema-diff: ${which} snapshot has no surface record`);
   }
   for (const section of SCHEMA_SECTIONS) {
     const value = (surface as Record<string, unknown>)[section];
     if (!Array.isArray(value) && value !== null) {
-      throw new Error(
-        `schema-diff: ${which} snapshot surface.${section} is malformed`,
-      );
+      throw new Error(`schema-diff: ${which} snapshot surface.${section} is malformed`);
     }
   }
 }
@@ -360,16 +310,12 @@ export function classifySnapshots(
   const oldMembers = oldSnap.member_digests;
   const newMembers = newSnap.member_digests;
   const memberLevel =
-    oldMembers !== undefined &&
-    oldMembers !== null &&
-    newMembers !== undefined &&
-    newMembers !== null;
+    oldMembers !== undefined && oldMembers !== null && newMembers !== undefined && newMembers !== null;
   if (!memberLevel) {
     findings.push({
       severity: "note",
       kind: "member-level-unavailable",
-      detail:
-        "member-level digests absent on one side; falling back to set-level comparison",
+      detail: "member-level digests absent on one side; falling back to set-level comparison",
     });
   }
   for (const section of SCHEMA_SECTIONS) {
@@ -398,12 +344,7 @@ export function classifySnapshots(
         });
       }
     }
-    if (
-      memberLevel &&
-      (section === "methods" ||
-        section === "requests" ||
-        section === "notifications")
-    ) {
+    if (memberLevel && (section === "methods" || section === "requests" || section === "notifications")) {
       const oldMap = oldMembers?.[section] ?? {};
       const newMap = newMembers?.[section] ?? {};
       for (const name of [...oldNames].filter((n) => newNames.has(n)).sort()) {
@@ -429,13 +370,8 @@ export function classifySnapshots(
   let reachable: Set<string> | null = null;
   if (options.newBodies) {
     const roots: Record<string, unknown> = {};
-    for (const name of [
-      ...CURATED_METHODS,
-      ...CURATED_REQUESTS,
-      ...CURATED_NOTIFICATIONS,
-    ]) {
-      if (options.newBodies.members[name] !== undefined)
-        roots[name] = options.newBodies.members[name];
+    for (const name of [...CURATED_METHODS, ...CURATED_REQUESTS, ...CURATED_NOTIFICATIONS]) {
+      if (options.newBodies.members[name] !== undefined) roots[name] = options.newBodies.members[name];
     }
     reachable = collectRefs(roots, options.newBodies.defs);
   }
@@ -446,8 +382,7 @@ export function classifySnapshots(
     findings.push({
       severity: "note",
       kind: "defs-unavailable",
-      detail:
-        "per-def records absent on one side; nested changes covered only by member shapes where available",
+      detail: "per-def records absent on one side; nested changes covered only by member shapes where available",
     });
   } else {
     const names = new Set([...Object.keys(oldDefs), ...Object.keys(newDefs)]);
@@ -479,12 +414,8 @@ export function classifySnapshots(
         continue;
       }
       if (oldDef.digest === newDef.digest) continue;
-      const requiredAdded = (newDef.required ?? []).filter(
-        (r) => !(oldDef.required ?? []).includes(r),
-      );
-      const propsRemoved = (oldDef.props ?? []).filter(
-        (p) => !(newDef.props ?? []).includes(p),
-      );
+      const requiredAdded = (newDef.required ?? []).filter((r) => !(oldDef.required ?? []).includes(r));
+      const propsRemoved = (oldDef.props ?? []).filter((p) => !(newDef.props ?? []).includes(p));
       const breakingShape = requiredAdded.length > 0 || propsRemoved.length > 0;
       const isReachable = reachable === null ? null : reachable.has(name);
       if (breakingShape && (isReachable === null || isReachable)) {

@@ -137,9 +137,7 @@ export function createMuse(options) {
       // Reached only if the language hook did NOT replace us — i.e. the
       // hook seam regressed. Throw a named drift diagnostic rather than a
       // mystery TypeError: this is the seam-regression tripwire.
-      throw new Error(
-        "opencode-muse: language hook did not engage (OpenCode seam drift?)",
-      );
+      throw new Error("opencode-muse: language hook did not engage (OpenCode seam drift?)");
     },
   };
 }

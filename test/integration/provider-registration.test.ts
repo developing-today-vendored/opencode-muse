@@ -40,10 +40,7 @@ function liveCatalog(): MuseCatalogSnapshot {
 function fakeContext(pluginOptions?: Record<string, unknown>) {
   let transform:
     | ((editor: {
-        add(input: {
-          info: Record<string, unknown>;
-          models: readonly Record<string, unknown>[];
-        }): void;
+        add(input: { info: Record<string, unknown>; models: readonly Record<string, unknown>[] }): void;
       }) => void)
     | undefined;
   const registrations: Array<{
@@ -66,31 +63,19 @@ function fakeContext(pluginOptions?: Record<string, unknown>) {
       options: pluginOptions,
       location: { directory: "/tmp/opencode/muse-plugin-test" },
       session: {
-        async hook(
-          name: string,
-          callback: (input: any) => void,
-          options?: unknown,
-        ) {
+        async hook(name: string, callback: (input: any) => void, options?: unknown) {
           sessionHooks.push({ name, callback, options });
           return { dispose: async () => {} };
         },
       },
       aisdk: {
-        async hook(
-          name: string,
-          callback: (input: any) => void,
-          options?: unknown,
-        ) {
+        async hook(name: string, callback: (input: any) => void, options?: unknown) {
           aisdkHooks.push({ name, callback, options });
           return { dispose: async () => {} };
         },
       },
       provider: {
-        async transform(
-          callback: typeof transform extends undefined
-            ? never
-            : NonNullable<typeof transform>,
-        ) {
+        async transform(callback: typeof transform extends undefined ? never : NonNullable<typeof transform>) {
           transform = callback as typeof transform;
           callback({
             add: (input) => {
@@ -121,14 +106,10 @@ function fakeContext(pluginOptions?: Record<string, unknown>) {
 describe("Muse OpenCode provider registration", () => {
   test("provider.registersAisdkFileFactoryAndRefreshesAfterCacheUpdate", async () => {
     const fake = fakeContext();
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-      },
-    );
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+    });
     await runtime.refreshTask;
 
     expect(fake.registrations[0]?.info).toMatchObject({
@@ -138,25 +119,19 @@ describe("Muse OpenCode provider registration", () => {
     });
     expect(fake.registrations[0]?.models[0]?.enabled).toBe(false);
     expect(fake.reloads).toBe(1);
-    expect(fake.registrations.at(-1)?.models[0]?.id).toContain(
-      "muse-wonder-1.0",
-    );
+    expect(fake.registrations.at(-1)?.models[0]?.id).toContain("muse-wonder-1.0");
     expect(runtime.catalog.hasLiveCatalog).toBe(true);
     await runtime.dispose();
   });
 
   test("provider.keepsTheFallbackWhenMuseDiscoveryFails", async () => {
     const fake = fakeContext();
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => {
-          throw new Error("discovery failure");
-        },
-        serveHelpRunner: okServeHelp,
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => {
+        throw new Error("discovery failure");
       },
-    );
+      serveHelpRunner: okServeHelp,
+    });
     await runtime.refreshTask;
 
     expect(fake.reloads).toBe(0);
@@ -167,18 +142,12 @@ describe("Muse OpenCode provider registration", () => {
 
   test("provider.stampsPerCallContextHeadersThroughTheSessionHook", async () => {
     const fake = fakeContext();
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-      },
-    );
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+    });
     await runtime.refreshTask;
-    const hook = fake.sessionHooks.find(
-      (candidate) => candidate.name === "model.request",
-    );
+    const hook = fake.sessionHooks.find((candidate) => candidate.name === "model.request");
     expect(hook?.options).toEqual({ providerID: "muse" });
     const request = {
       sessionID: "ses_plugin_test",
@@ -205,18 +174,12 @@ describe("Muse OpenCode provider registration", () => {
 
   test("provider.installsMuseLanguageModelHookUsingTheSelectedCatalogRow", async () => {
     const fake = fakeContext();
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-      },
-    );
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+    });
     await runtime.refreshTask;
-    const hook = fake.aisdkHooks.find(
-      (candidate) => candidate.name === "language",
-    );
+    const hook = fake.aisdkHooks.find((candidate) => candidate.name === "language");
     expect(hook?.options).toEqual({ providerID: "muse" });
     const input: {
       model: { id: string; modelID: string; providerID: string };
@@ -243,39 +206,26 @@ describe("Muse OpenCode provider registration", () => {
     const fake = fakeContext();
     const candidates: Array<{ sessionID: string; fingerprint: string }> = [];
     let fakeManagerClosed = false;
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-        createSessionManager: () =>
-          ({
-            setContextForSession() {},
-            async resolveSession() {
-              throw new Error(
-                "local meta request must not resolve Muse session",
-              );
-            },
-            async recordCompactionCandidate(
-              sessionID: string,
-              fingerprint: string,
-            ) {
-              candidates.push({ sessionID, fingerprint });
-            },
-            async close() {
-              fakeManagerClosed = true;
-            },
-          }) as never,
-      },
-    );
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+      createSessionManager: () =>
+        ({
+          setContextForSession() {},
+          async resolveSession() {
+            throw new Error("local meta request must not resolve Muse session");
+          },
+          async recordCompactionCandidate(sessionID: string, fingerprint: string) {
+            candidates.push({ sessionID, fingerprint });
+          },
+          async close() {
+            fakeManagerClosed = true;
+          },
+        }) as never,
+    });
     await runtime.refreshTask;
-    const title = fake.sessionHooks.find(
-      (candidate) => candidate.name === "title",
-    );
-    const compaction = fake.sessionHooks.find(
-      (candidate) => candidate.name === "compaction",
-    );
+    const title = fake.sessionHooks.find((candidate) => candidate.name === "title");
+    const compaction = fake.sessionHooks.find((candidate) => candidate.name === "compaction");
     expect(title).toBeDefined();
     expect(compaction).toBeDefined();
 
@@ -311,12 +261,8 @@ describe("Muse OpenCode provider registration", () => {
     expect(compactInput.result.summary).toContain("Initial request");
     expect(candidates).toHaveLength(1);
     expect(candidates[0]).toMatchObject({ sessionID: "ses_local_meta" });
-    expect(candidates[0]?.fingerprint).toBe(
-      fingerprintCompactionOutput(compactInput.result.summary),
-    );
-    expect(candidates[0]?.fingerprint).not.toContain(
-      compactInput.result.summary,
-    );
+    expect(candidates[0]?.fingerprint).toBe(fingerprintCompactionOutput(compactInput.result.summary));
+    expect(candidates[0]?.fingerprint).not.toContain(compactInput.result.summary);
     await runtime.dispose();
     expect(fakeManagerClosed).toBe(true);
   });
@@ -324,29 +270,23 @@ describe("Muse OpenCode provider registration", () => {
   test("providerCapturesOnlyAllowlistedAgentContextBeforeModelRequest", async () => {
     const fake = fakeContext();
     const observed: Array<{ sessionID: string; result: unknown }> = [];
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-        createSessionManager: () =>
-          ({
-            setContextForSession(sessionID: string, result: unknown) {
-              observed.push({ sessionID, result });
-            },
-            async resolveSession() {
-              throw new Error("the context hook alone must not start a turn");
-            },
-            async recordCompactionCandidate() {},
-            async close() {},
-          }) as never,
-      },
-    );
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+      createSessionManager: () =>
+        ({
+          setContextForSession(sessionID: string, result: unknown) {
+            observed.push({ sessionID, result });
+          },
+          async resolveSession() {
+            throw new Error("the context hook alone must not start a turn");
+          },
+          async recordCompactionCandidate() {},
+          async close() {},
+        }) as never,
+    });
     await runtime.refreshTask;
-    const hook = fake.sessionHooks.find(
-      (candidate) => candidate.name === "context",
-    );
+    const hook = fake.sessionHooks.find((candidate) => candidate.name === "context");
     expect(hook?.options).toEqual({ providerID: "muse" });
     hook?.callback({
       sessionID: "ses_context_hook",
@@ -381,45 +321,33 @@ describe("Muse OpenCode provider registration", () => {
 
   test("provider.createMuseProvidesANamedLanguageHookDriftDiagnostic", () => {
     const provider = createMuse();
-    expect(() => provider.languageModel("setup-required")).toThrow(
-      /opencode-muse: language hook did not engage/,
-    );
+    expect(() => provider.languageModel("setup-required")).toThrow(/opencode-muse: language hook did not engage/);
   });
 
   test("provider.setupWaitsForCatalogDiscoveryBeforeReturning", async () => {
     const fake = fakeContext();
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-      },
-    );
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+    });
 
     expect(runtime.catalog.hasLiveCatalog).toBe(true);
     expect(fake.reloads).toBe(1);
-    expect(fake.registrations.at(-1)?.models[0]?.id).toContain(
-      "muse-wonder-1.0",
-    );
+    expect(fake.registrations.at(-1)?.models[0]?.id).toContain("muse-wonder-1.0");
     await runtime.dispose();
   });
 
   test("provider.requestsContributorLaneByDefaultAndHandsItToTheManager", async () => {
     const fake = fakeContext();
     const seen: SessionManagerBase[] = [];
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-        createSessionManager: (base) => {
-          seen.push(base);
-          return { async close() {} } as never;
-        },
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+      createSessionManager: (base) => {
+        seen.push(base);
+        return { async close() {} } as never;
       },
-    );
+    });
     await runtime.refreshTask;
 
     expect(seen).toHaveLength(1);
@@ -430,18 +358,14 @@ describe("Muse OpenCode provider registration", () => {
   test("provider.honorsAnExplicitStandardOptOut", async () => {
     const fake = fakeContext({ contributorMode: false });
     const seen: SessionManagerBase[] = [];
-    const runtime = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-        createSessionManager: (base) => {
-          seen.push(base);
-          return { async close() {} } as never;
-        },
+    const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+      createSessionManager: (base) => {
+        seen.push(base);
+        return { async close() {} } as never;
       },
-    );
+    });
     await runtime.refreshTask;
 
     expect(seen[0]).toMatchObject({ contributorMode: "off" });
@@ -450,14 +374,10 @@ describe("Muse OpenCode provider registration", () => {
 
   test("provider.rejectsAnInvalidContributorModeBeforeAnyHostStarts", async () => {
     const fake = fakeContext({ contributorMode: "sometimes" });
-    const error = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: okServeHelp,
-      },
-    ).then(
+    const error = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: okServeHelp,
+    }).then(
       () => null,
       (caught: unknown) => caught,
     );
@@ -468,14 +388,10 @@ describe("Muse OpenCode provider registration", () => {
 
   test("provider.failsClosedWhenTheCliLacksTheContributorFlag", async () => {
     const fake = fakeContext();
-    const error = await createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: async () => liveCatalog(),
-        serveHelpRunner: async () => ({ stdout: "--provider <name>" }),
-      },
-    ).then(
+    const error = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: async () => liveCatalog(),
+      serveHelpRunner: async () => ({ stdout: "--provider <name>" }),
+    }).then(
       () => null,
       (caught: unknown) => caught,
     );
@@ -493,14 +409,10 @@ describe("Muse OpenCode provider registration", () => {
     };
     try {
       const fake = fakeContext();
-      const runtime = await createProviderPlugin(
-        fake.context as never,
-        "file:///plugin/dist/index.js",
-        {
-          fetchCatalog: async () => liveCatalog(),
-          serveHelpRunner: okServeHelp,
-        },
-      );
+      const runtime = await createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+        fetchCatalog: async () => liveCatalog(),
+        serveHelpRunner: okServeHelp,
+      });
       await runtime.refreshTask;
       await runtime.dispose();
     } finally {
@@ -510,28 +422,20 @@ describe("Muse OpenCode provider registration", () => {
     }
 
     expect(warnings.some((warning) => warning.includes("metamate"))).toBe(true);
-    expect(
-      warnings.some((warning) =>
-        warning.includes("presence-sentinel-not-a-key"),
-      ),
-    ).toBe(false);
+    expect(warnings.some((warning) => warning.includes("presence-sentinel-not-a-key"))).toBe(false);
   });
 
   test("provider.setupReturnsAfterABoundedWaitWhenDiscoveryStalls", async () => {
     const fake = fakeContext();
     let finishFetch!: (value: MuseCatalogSnapshot) => void;
-    const setup = createProviderPlugin(
-      fake.context as never,
-      "file:///plugin/dist/index.js",
-      {
-        fetchCatalog: () =>
-          new Promise((resolve) => {
-            finishFetch = resolve;
-          }),
-        serveHelpRunner: okServeHelp,
-        setupRefreshTimeoutMs: 30,
-      },
-    );
+    const setup = createProviderPlugin(fake.context as never, "file:///plugin/dist/index.js", {
+      fetchCatalog: () =>
+        new Promise((resolve) => {
+          finishFetch = resolve;
+        }),
+      serveHelpRunner: okServeHelp,
+      setupRefreshTimeoutMs: 30,
+    });
     const started = Date.now();
     const runtime = await setup;
     const elapsed = Date.now() - started;

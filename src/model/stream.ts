@@ -1,21 +1,9 @@
 import type { LanguageModelV3Usage } from "@ai-sdk/provider";
-import {
-  MspProtocolError,
-  MuseTurnFailedError,
-  MuseTurnUnqueuedError,
-} from "../errors.js";
+import { MspProtocolError, MuseTurnFailedError, MuseTurnUnqueuedError } from "../errors.js";
 import type { MspNotification } from "../msp/client.js";
 import { notificationCursorKey } from "../msp/notification.js";
-import {
-  approvalStageKey,
-  renderConversationalApprovalPrompt,
-  type ConversationalChoice,
-} from "../msp/approvals.js";
-import {
-  presentableQuestion,
-  renderConversationalQuestionPrompt,
-  type UserInputQuestion,
-} from "../msp/user-input.js";
+import { approvalStageKey, renderConversationalApprovalPrompt, type ConversationalChoice } from "../msp/approvals.js";
+import { presentableQuestion, renderConversationalQuestionPrompt, type UserInputQuestion } from "../msp/user-input.js";
 
 export interface FlatMuseUsage {
   inputTokens: number | undefined;
@@ -32,9 +20,7 @@ export interface FlatMuseUsage {
  * unobserved (synthetic turns bill nothing); only the containers are
  * guaranteed.
  */
-export function resultUsage(
-  usage: FlatMuseUsage | undefined,
-): LanguageModelV3Usage {
+export function resultUsage(usage: FlatMuseUsage | undefined): LanguageModelV3Usage {
   return {
     inputTokens: {
       total: usage?.inputTokens,
@@ -89,8 +75,7 @@ export class MuseStreamMapper {
   };
   private hasCallUsage = false;
   private finishWasSent = false;
-  private currentFinishReason:
-    { unified: "stop" | "error" | "other"; raw: string } | undefined;
+  private currentFinishReason: { unified: "stop" | "error" | "other"; raw: string } | undefined;
   terminal?: string;
   failure?: Error;
 
@@ -125,8 +110,7 @@ export class MuseStreamMapper {
     return this.finishWasSent;
   }
 
-  get finishReason():
-    { unified: "stop" | "error" | "other"; raw: string } | undefined {
+  get finishReason(): { unified: "stop" | "error" | "other"; raw: string } | undefined {
     return this.currentFinishReason;
   }
 
@@ -150,15 +134,11 @@ export class MuseStreamMapper {
         if (params.turnId !== this.turnId) return [];
         this.terminal = "unqueued";
         this.failure = new MuseTurnUnqueuedError();
-        return this.finishWasSent
-          ? []
-          : this.failAndFinish(this.failure, "unqueued");
+        return this.finishWasSent ? [] : this.failAndFinish(this.failure, "unqueued");
       case "turn/retracted":
         if (params.turnId !== this.turnId) return [];
         this.terminal = "retracted";
-        return this.finishWasSent
-          ? []
-          : [this.finishPart("other", "retracted")];
+        return this.finishWasSent ? [] : [this.finishPart("other", "retracted")];
       case "turn/completed":
         return this.turnCompleted(params);
       case "approval/requested":
@@ -170,18 +150,14 @@ export class MuseStreamMapper {
     }
   }
 
-  private approvalRequestedEvent(
-    params: Record<string, unknown>,
-  ): MuseStreamPart[] {
+  private approvalRequestedEvent(params: Record<string, unknown>): MuseStreamPart[] {
     const approvalId = params.approvalId;
     const toolCallId = params.toolCallId;
-    if (typeof approvalId !== "string" || typeof toolCallId !== "string")
-      return [];
+    if (typeof approvalId !== "string" || typeof toolCallId !== "string") return [];
     // The notification carries the wire requirement object; resolve it to
     // the same canonical stage key the exchange parked, or the lookup
     // misses and every real approval renders the choiceless notice.
-    const requirementId =
-      approvalStageKey(approvalId, params.currentRequirementId) ?? "";
+    const requirementId = approvalStageKey(approvalId, params.currentRequirementId) ?? "";
     const stageKey = `${approvalId} ${requirementId}`;
     if (this.emittedApprovals.has(stageKey)) return [];
     this.emittedApprovals.add(stageKey);
@@ -190,9 +166,7 @@ export class MuseStreamMapper {
     // message; the parked turn resumes once it is decided.
     const described = this.approvalChoices?.(approvalId, requirementId);
     const choices = described?.choices ?? [];
-    const toolName =
-      described?.toolName ??
-      (typeof params.toolName === "string" ? params.toolName : undefined);
+    const toolName = described?.toolName ?? (typeof params.toolName === "string" ? params.toolName : undefined);
     const prompt =
       choices.length > 0
         ? renderConversationalApprovalPrompt({ toolName, choices, attempt: 0 })
@@ -207,9 +181,7 @@ export class MuseStreamMapper {
     ];
   }
 
-  private userInputRequestedEvent(
-    params: Record<string, unknown>,
-  ): MuseStreamPart[] {
+  private userInputRequestedEvent(params: Record<string, unknown>): MuseStreamPart[] {
     const userInputId = params.userInputId;
     if (typeof userInputId !== "string") return [];
     if (this.emittedApprovals.has(userInputId)) return [];
@@ -219,17 +191,10 @@ export class MuseStreamMapper {
     // parked turn resumes once every question is answered or cancelled.
     // Prefer the event's own questions (no registration race), falling back
     // to the exchange lookup for the oldest unanswered presentable question.
-    const eventQuestions = Array.isArray(params.questions)
-      ? params.questions
-      : [];
+    const eventQuestions = Array.isArray(params.questions) ? params.questions : [];
     const described = this.userInputQuestion?.(userInputId);
-    const question =
-      (eventQuestions.length > 0
-        ? presentableQuestion(eventQuestions[0])
-        : null) ?? described?.question;
-    const toolName =
-      described?.toolName ??
-      (typeof params.toolName === "string" ? params.toolName : undefined);
+    const question = (eventQuestions.length > 0 ? presentableQuestion(eventQuestions[0]) : null) ?? described?.question;
+    const toolName = described?.toolName ?? (typeof params.toolName === "string" ? params.toolName : undefined);
     const prompt =
       question !== undefined && question !== null
         ? renderConversationalQuestionPrompt({ toolName, question, attempt: 0 })
@@ -246,43 +211,24 @@ export class MuseStreamMapper {
 
   private itemStartedEvent(params: Record<string, unknown>): MuseStreamPart[] {
     const item = params.item as ItemSnapshot | undefined;
-    if (!item || item.turnId !== this.turnId || typeof item.itemId !== "string")
-      return [];
+    if (!item || item.turnId !== this.turnId || typeof item.itemId !== "string") return [];
     this.itemKinds.set(item.itemId, item.kind ?? "unknown");
     this.itemStarted.add(item.itemId);
-    if (item.kind === "agentMessage")
-      return [{ type: "text-start", id: item.itemId }];
+    if (item.kind === "agentMessage") return [{ type: "text-start", id: item.itemId }];
     return [];
   }
 
   private itemDeltaEvent(params: Record<string, unknown>): MuseStreamPart[] {
-    if (typeof params.itemId !== "string" || typeof params.delta !== "string")
-      return [];
+    if (typeof params.itemId !== "string" || typeof params.delta !== "string") return [];
     const kind = this.itemKinds.get(params.itemId);
-    if (
-      kind === "agentMessage" &&
-      (params.field === undefined || params.field === "text")
-    ) {
-      this.itemDeltaCounts.set(
-        params.itemId,
-        (this.itemDeltaCounts.get(params.itemId) ?? 0) + 1,
-      );
-      this.itemText.set(
-        params.itemId,
-        (this.itemText.get(params.itemId) ?? "") + params.delta,
-      );
+    if (kind === "agentMessage" && (params.field === undefined || params.field === "text")) {
+      this.itemDeltaCounts.set(params.itemId, (this.itemDeltaCounts.get(params.itemId) ?? 0) + 1);
+      this.itemText.set(params.itemId, (this.itemText.get(params.itemId) ?? "") + params.delta);
       this.textParts.push({ type: "text", text: params.delta });
       return [{ type: "text-delta", id: params.itemId, delta: params.delta }];
     }
-    if (
-      kind === "reasoning" &&
-      typeof params.field === "string" &&
-      params.field.startsWith("summary.")
-    ) {
-      this.itemDeltaCounts.set(
-        params.itemId,
-        (this.itemDeltaCounts.get(params.itemId) ?? 0) + 1,
-      );
+    if (kind === "reasoning" && typeof params.field === "string" && params.field.startsWith("summary.")) {
+      this.itemDeltaCounts.set(params.itemId, (this.itemDeltaCounts.get(params.itemId) ?? 0) + 1);
       const parts: MuseStreamPart[] = [];
       if (!this.reasoningStarted.has(params.itemId)) {
         this.reasoningStarted.add(params.itemId);
@@ -298,24 +244,17 @@ export class MuseStreamMapper {
     return [];
   }
 
-  private itemCompletedEvent(
-    params: Record<string, unknown>,
-  ): MuseStreamPart[] {
+  private itemCompletedEvent(params: Record<string, unknown>): MuseStreamPart[] {
     const item = params.item as ItemSnapshot | undefined;
-    if (!item || item.turnId !== this.turnId || typeof item.itemId !== "string")
-      return [];
+    if (!item || item.turnId !== this.turnId || typeof item.itemId !== "string") return [];
     this.itemKinds.set(item.itemId, item.kind ?? "unknown");
     if (item.kind === "reasoning") {
       const summaries = Array.isArray(item.summary)
-        ? item.summary.filter(
-            (value): value is string => typeof value === "string",
-          )
+        ? item.summary.filter((value): value is string => typeof value === "string")
         : [];
       const hasSummaryDeltas = (this.itemDeltaCounts.get(item.itemId) ?? 0) > 0;
       if (hasSummaryDeltas)
-        return this.reasoningStarted.has(item.itemId)
-          ? [{ type: "reasoning-end", id: item.itemId }]
-          : [];
+        return this.reasoningStarted.has(item.itemId) ? [{ type: "reasoning-end", id: item.itemId }] : [];
       if (summaries.length === 0) return [];
       return [
         { type: "reasoning-start", id: item.itemId },
@@ -357,8 +296,7 @@ export class MuseStreamMapper {
   }
 
   private tokenUsageEvent(params: Record<string, unknown>): void {
-    if (params.turnId !== this.turnId || typeof params.viewCursor !== "string")
-      return;
+    if (params.turnId !== this.turnId || typeof params.viewCursor !== "string") return;
     const key = notificationCursorKey({ method: "session/tokenUsage", params });
     if (!key || this.seenUsageNotifications.has(key)) return;
     this.seenUsageNotifications.add(key);
@@ -370,12 +308,8 @@ export class MuseStreamMapper {
         ? raw.inputTokens
         : 0;
     const outputTokens = isNumber(raw.outputTokens) ? raw.outputTokens : 0;
-    const reasoningTokens = isNumber(raw.reasoningTokens)
-      ? raw.reasoningTokens
-      : 0;
-    const totalTokens = isNumber(params.totalTokens)
-      ? params.totalTokens
-      : inputTokens + outputTokens;
+    const reasoningTokens = isNumber(raw.reasoningTokens) ? raw.reasoningTokens : 0;
+    const totalTokens = isNumber(params.totalTokens) ? params.totalTokens : inputTokens + outputTokens;
     this.callUsage.inputTokens += inputTokens;
     this.callUsage.outputTokens += outputTokens;
     this.callUsage.totalTokens += totalTokens;
@@ -384,70 +318,41 @@ export class MuseStreamMapper {
   }
 
   private turnCompleted(params: Record<string, unknown>): MuseStreamPart[] {
-    if (params.turnId !== this.turnId || typeof params.terminal !== "string")
-      return [];
+    if (params.turnId !== this.turnId || typeof params.terminal !== "string") return [];
     this.terminal = params.terminal;
     const unified = terminalFinishReason(params.terminal);
     this.currentFinishReason = { unified, raw: params.terminal };
     const terminalUsage = params.usage as Record<string, unknown> | undefined;
     if (terminalUsage) {
-      const inputTokens = isNumber(terminalUsage.inputTokens)
-        ? terminalUsage.inputTokens
-        : undefined;
-      const outputTokens = isNumber(terminalUsage.outputTokens)
-        ? terminalUsage.outputTokens
-        : undefined;
-      const reasoningTokens = isNumber(terminalUsage.reasoningTokens)
-        ? terminalUsage.reasoningTokens
-        : undefined;
+      const inputTokens = isNumber(terminalUsage.inputTokens) ? terminalUsage.inputTokens : undefined;
+      const outputTokens = isNumber(terminalUsage.outputTokens) ? terminalUsage.outputTokens : undefined;
+      const reasoningTokens = isNumber(terminalUsage.reasoningTokens) ? terminalUsage.reasoningTokens : undefined;
       this.terminalUsage = {
         inputTokens,
         outputTokens,
-        totalTokens:
-          inputTokens === undefined || outputTokens === undefined
-            ? undefined
-            : inputTokens + outputTokens,
+        totalTokens: inputTokens === undefined || outputTokens === undefined ? undefined : inputTokens + outputTokens,
         reasoningTokens,
       };
     }
-    if (this.failure)
-      return this.finishWasSent
-        ? []
-        : this.failAndFinish(this.failure, params.terminal);
+    if (this.failure) return this.finishWasSent ? [] : this.failAndFinish(this.failure, params.terminal);
     if (params.terminal === "failed") {
-      const error = params.error as
-        { kind?: unknown; retryable?: unknown } | undefined;
+      const error = params.error as { kind?: unknown; retryable?: unknown } | undefined;
       this.failure = new MuseTurnFailedError(
         typeof error?.kind === "string" ? error.kind : "unknown",
         typeof error?.retryable === "boolean" ? error.retryable : undefined,
       );
-      return this.finishWasSent
-        ? []
-        : this.failAndFinish(this.failure, params.terminal);
+      return this.finishWasSent ? [] : this.failAndFinish(this.failure, params.terminal);
     }
-    return this.finishWasSent
-      ? []
-      : [
-          this.finishPart(
-            terminalFinishReason(params.terminal),
-            params.terminal,
-          ),
-        ];
+    return this.finishWasSent ? [] : [this.finishPart(terminalFinishReason(params.terminal), params.terminal)];
   }
 
   private failAndFinish(error: Error, terminal: string): MuseStreamPart[] {
     this.finishWasSent = true;
-    const unified =
-      error instanceof MspProtocolError
-        ? "error"
-        : terminalFinishReason(terminal);
+    const unified = error instanceof MspProtocolError ? "error" : terminalFinishReason(terminal);
     return [{ type: "error", error }, this.finishPart(unified, terminal)];
   }
 
-  private finishPart(
-    unified: "stop" | "error" | "other",
-    raw: string,
-  ): MuseStreamPart {
+  private finishPart(unified: "stop" | "error" | "other", raw: string): MuseStreamPart {
     this.finishWasSent = true;
     this.currentFinishReason = { unified, raw };
     // Verbatim pass-through to OpenCode: always nested V3 containers, even

@@ -18,12 +18,10 @@ import type { ContributorMode } from "../../src/msp/contributor.js";
 import type { RequestContext } from "../../src/types.js";
 
 const roots: string[] = [];
-const workspaceFingerprint = (directory: string) =>
-  createHash("sha256").update(directory).digest("hex");
+const workspaceFingerprint = (directory: string) => createHash("sha256").update(directory).digest("hex");
 
 afterEach(() => {
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
 function tempRoot(): string {
@@ -67,13 +65,11 @@ function managerAt(
   const hosts: Array<{ closeCount: number }> = [];
   const exchanges: ApprovalExchange[] = [];
   const userExchanges: UserInputExchange[] = [];
-  const registry =
-    registryOverride ?? new SessionRegistry({ stateDirectory: root });
+  const registry = registryOverride ?? new SessionRegistry({ stateDirectory: root });
   const manager = new MuseSessionManager({
     stateDirectory: root,
     registry,
-    workspaceLock:
-      workspaceLockOverride ?? new WorkspaceLock({ stateDirectory: root }),
+    workspaceLock: workspaceLockOverride ?? new WorkspaceLock({ stateDirectory: root }),
     contributorMode,
     async createHost(options) {
       hostOptions.push(options as unknown as Record<string, unknown>);
@@ -85,8 +81,7 @@ function managerAt(
       userExchanges.push(userInput);
       return {
         initializeResult: { sessionDurability: "durable" },
-        mintCommandId: () =>
-          `018f4f17-9c2a-7c1a-a0fd-67a19db5d1${String(id++).padStart(2, "0")}`,
+        mintCommandId: () => `018f4f17-9c2a-7c1a-a0fd-67a19db5d1${String(id++).padStart(2, "0")}`,
         approvals,
         userInput,
         async command(method: string, params: Record<string, unknown>) {
@@ -112,8 +107,7 @@ function managerAt(
               viewCursor: "resumed-head",
             };
           }
-          if (method === "session/setModel")
-            return { commandId: params.commandId, status: "accepted" };
+          if (method === "session/setModel") return { commandId: params.commandId, status: "accepted" };
           return {};
         },
         async request() {
@@ -145,9 +139,7 @@ describe("MuseSessionManager", () => {
     await first.release?.();
     const second = await manager.resolveSession(context("ses_oc_1", directory));
 
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
     expect(second.sessionId).toBe(first.sessionId);
     expect(calls[0]?.params).toMatchObject({
       providerId: "meta",
@@ -159,10 +151,7 @@ describe("MuseSessionManager", () => {
       experimentalApi: true,
     });
     expect(
-      await new SessionRegistry({ stateDirectory: root }).get(
-        "ses_oc_1",
-        workspaceFingerprint(directory),
-      ),
+      await new SessionRegistry({ stateDirectory: root }).get("ses_oc_1", workspaceFingerprint(directory)),
     ).toMatchObject({
       museSessionId: first.sessionId,
       providerId: "meta",
@@ -182,9 +171,7 @@ describe("MuseSessionManager", () => {
     mkdirSync(directory);
     const first = await manager.resolveSession(context("ses_oc_1", directory));
 
-    expect(first.sessionNotices?.join("\n")).toContain(
-      "do not ask the user for permission in prose",
-    );
+    expect(first.sessionNotices?.join("\n")).toContain("do not ask the user for permission in prose");
     await manager.close();
   });
 
@@ -194,29 +181,13 @@ describe("MuseSessionManager", () => {
       ["off", "off"],
     ] as const) {
       const root = tempRoot();
-      const { manager, hostOptions } = managerAt(
-        root,
-        false,
-        false,
-        undefined,
-        undefined,
-        undefined,
-        mode,
-      );
+      const { manager, hostOptions } = managerAt(root, false, false, undefined, undefined, undefined, mode);
       const directory = join(root, "project");
       mkdirSync(directory);
-      const binding = await manager.resolveSession(
-        context("ses_oc_1", directory),
-      );
+      const binding = await manager.resolveSession(context("ses_oc_1", directory));
       await binding.release?.();
 
-      expect(hostOptions[0]?.args).toEqual([
-        "serve",
-        "--provider",
-        "meta",
-        "--contributor-mode",
-        flag,
-      ]);
+      expect(hostOptions[0]?.args).toEqual(["serve", "--provider", "meta", "--contributor-mode", flag]);
       await manager.close();
     }
   });
@@ -228,9 +199,7 @@ describe("MuseSessionManager", () => {
     mkdirSync(directory);
     const first = await manager.resolveSession(context("ses_oc_1", directory));
 
-    await expect(
-      manager.resolveSession(context("ses_oc_2", directory)),
-    ).rejects.toBeInstanceOf(WorkspaceBusyError);
+    await expect(manager.resolveSession(context("ses_oc_2", directory))).rejects.toBeInstanceOf(WorkspaceBusyError);
     await first.release?.();
     await manager.close();
   });
@@ -257,9 +226,9 @@ describe("MuseSessionManager", () => {
     });
     const { manager, calls } = managerAt(root);
 
-    await expect(
-      manager.resolveSession(context("ses_oc_1", join(root, "project"))),
-    ).rejects.toBeInstanceOf(MuseRecoveryChoiceRequiredError);
+    await expect(manager.resolveSession(context("ses_oc_1", join(root, "project")))).rejects.toBeInstanceOf(
+      MuseRecoveryChoiceRequiredError,
+    );
     expect(calls.some((call) => call.method === "turn/start")).toBe(false);
     await manager.close();
   });
@@ -269,27 +238,19 @@ describe("MuseSessionManager", () => {
     const directory = join(root, "project");
     mkdirSync(directory);
     const first = managerAt(root);
-    const binding = await first.manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const binding = await first.manager.resolveSession(context("ses_oc_1", directory));
     await binding.release?.();
     await first.manager.close();
 
     const restarted = managerAt(root);
-    const resumed = await restarted.manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const resumed = await restarted.manager.resolveSession(context("ses_oc_1", directory));
 
-    const resumeCall = restarted.calls.find(
-      (call) => call.method === "session/resume",
-    );
+    const resumeCall = restarted.calls.find((call) => call.method === "session/resume");
     expect(resumeCall?.params).toMatchObject({
       sessionId: binding.sessionId,
       cursor: "head-1",
     });
-    expect(
-      restarted.calls.some((call) => call.method === "session/start"),
-    ).toBe(false);
+    expect(restarted.calls.some((call) => call.method === "session/start")).toBe(false);
     expect(resumed.sessionId).toBe(binding.sessionId);
     await resumed.release?.();
     await restarted.manager.close();
@@ -300,22 +261,16 @@ describe("MuseSessionManager", () => {
     const directory = join(root, "project");
     mkdirSync(directory);
     const first = managerAt(root);
-    const binding = await first.manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const binding = await first.manager.resolveSession(context("ses_oc_1", directory));
     await binding.release?.();
     await first.manager.close();
 
     const restarted = managerAt(root, false, true);
-    await expect(
-      restarted.manager.resolveSession(context("ses_oc_1", directory)),
-    ).rejects.toBeInstanceOf(MuseRecoveryChoiceRequiredError);
-    expect(restarted.calls.some((call) => call.method === "turn/start")).toBe(
-      false,
+    await expect(restarted.manager.resolveSession(context("ses_oc_1", directory))).rejects.toBeInstanceOf(
+      MuseRecoveryChoiceRequiredError,
     );
-    expect(
-      restarted.calls.some((call) => call.method === "session/start"),
-    ).toBe(false);
+    expect(restarted.calls.some((call) => call.method === "turn/start")).toBe(false);
+    expect(restarted.calls.some((call) => call.method === "session/start")).toBe(false);
     await restarted.manager.close();
   });
 
@@ -335,16 +290,9 @@ describe("MuseSessionManager", () => {
     };
     const second = await manager.resolveSession(changed);
 
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
-    expect(
-      calls.filter((call) => call.method === "session/setModel"),
-    ).toHaveLength(2);
-    expect(
-      calls.filter((call) => call.method === "session/setModel").at(-1)?.params
-        .model,
-    ).toEqual({
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "session/setModel")).toHaveLength(2);
+    expect(calls.filter((call) => call.method === "session/setModel").at(-1)?.params.model).toEqual({
       providerId: "meta",
       profileId: "other-profile",
       modelId: "spark",
@@ -360,18 +308,12 @@ describe("MuseSessionManager", () => {
     mkdirSync(directory);
     const { manager, calls } = managerAt(root, true);
 
-    await expect(
-      manager.resolveSession(context("ses_oc_1", directory)),
-    ).rejects.toBeInstanceOf(MspCommandTimeoutError);
-    await expect(
-      manager.resolveSession(context("ses_oc_1", directory)),
-    ).rejects.toBeInstanceOf(MuseRecoveryChoiceRequiredError);
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
-    expect(
-      calls.filter((call) => call.method === "session/setModel"),
-    ).toHaveLength(1);
+    await expect(manager.resolveSession(context("ses_oc_1", directory))).rejects.toBeInstanceOf(MspCommandTimeoutError);
+    await expect(manager.resolveSession(context("ses_oc_1", directory))).rejects.toBeInstanceOf(
+      MuseRecoveryChoiceRequiredError,
+    );
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "session/setModel")).toHaveLength(1);
     await manager.close();
   });
 
@@ -380,20 +322,13 @@ describe("MuseSessionManager", () => {
     const directory = join(root, "project");
     mkdirSync(directory);
     const { manager } = managerAt(root);
-    const binding = await manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const binding = await manager.resolveSession(context("ses_oc_1", directory));
     const candidate = "9".repeat(64);
 
-    await expect(
-      manager.recordCompactionCandidate("ses_oc_1", candidate),
-    ).rejects.toBeInstanceOf(WorkspaceBusyError);
+    await expect(manager.recordCompactionCandidate("ses_oc_1", candidate)).rejects.toBeInstanceOf(WorkspaceBusyError);
     await binding.release?.();
     await manager.recordCompactionCandidate("ses_oc_1", candidate);
-    const entry = await new SessionRegistry({ stateDirectory: root }).get(
-      "ses_oc_1",
-      workspaceFingerprint(directory),
-    );
+    const entry = await new SessionRegistry({ stateDirectory: root }).get("ses_oc_1", workspaceFingerprint(directory));
     expect(entry?.compactionFingerprints).toEqual([candidate]);
     expect(JSON.stringify(entry)).not.toContain("summary body");
     await binding.commitTranscriptFingerprints?.(["a".repeat(64)]);
@@ -420,9 +355,7 @@ describe("MuseSessionManager", () => {
         },
       ],
     });
-    const binding = await manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const binding = await manager.resolveSession(context("ses_oc_1", directory));
 
     expect(binding.contextAllowlist).toEqual([
       {
@@ -430,10 +363,7 @@ describe("MuseSessionManager", () => {
         text: "Never print the private deployment token.",
       },
     ]);
-    const saved = await new SessionRegistry({ stateDirectory: root }).get(
-      "ses_oc_1",
-      workspaceFingerprint(directory),
-    );
+    const saved = await new SessionRegistry({ stateDirectory: root }).get("ses_oc_1", workspaceFingerprint(directory));
     expect(JSON.stringify(saved)).not.toContain("private deployment token");
     await binding.release?.();
     await manager.close();
@@ -446,9 +376,7 @@ describe("MuseSessionManager", () => {
     const registry = new SessionRegistry({ stateDirectory: root });
     const clear = registry.clearPendingCommand.bind(registry);
     let failNextClear = true;
-    registry.clearPendingCommand = async (
-      ...args: Parameters<SessionRegistry["clearPendingCommand"]>
-    ) => {
+    registry.clearPendingCommand = async (...args: Parameters<SessionRegistry["clearPendingCommand"]>) => {
       if (failNextClear) {
         failNextClear = false;
         throw new Error("temporary state write failure");
@@ -465,16 +393,11 @@ describe("MuseSessionManager", () => {
       method: "turn/start",
       fingerprint: "c".repeat(64),
     });
-    await expect(binding.clearPendingCommand?.(commandId)).rejects.toThrow(
-      "temporary state write failure",
-    );
+    await expect(binding.clearPendingCommand?.(commandId)).rejects.toThrow("temporary state write failure");
     await binding.recordTurnAccepted?.(commandId, "turn_running");
     await binding.recordTurnCompleted?.("turn_running", "completed");
 
-    const entry = await registry.get(
-      "ses_oc_1",
-      workspaceFingerprint(directory),
-    );
+    const entry = await registry.get("ses_oc_1", workspaceFingerprint(directory));
     expect(entry?.pendingCommands).toEqual({});
     expect(entry?.activeTurnId).toBeUndefined();
     await binding.release?.();
@@ -487,22 +410,15 @@ describe("MuseSessionManager", () => {
     mkdirSync(directory);
     const registry = new SessionRegistry({ stateDirectory: root });
     const { manager } = managerAt(root, false, false, registry);
-    const binding = await manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const binding = await manager.resolveSession(context("ses_oc_1", directory));
     const update = registry.updateCursor.bind(registry);
     registry.updateCursor = async () => {
       throw new Error("disk temporarily unavailable");
     };
 
-    await expect(
-      binding.updateCursor?.("cursor-unpersisted"),
-    ).resolves.toBeUndefined();
+    await expect(binding.updateCursor?.("cursor-unpersisted")).resolves.toBeUndefined();
     registry.updateCursor = update;
-    expect(
-      (await registry.get("ses_oc_1", workspaceFingerprint(directory)))
-        ?.viewCursor,
-    ).toBe("head-1");
+    expect((await registry.get("ses_oc_1", workspaceFingerprint(directory)))?.viewCursor).toBe("head-1");
     await binding.release?.();
     await manager.close();
   });
@@ -524,21 +440,14 @@ describe("MuseSessionManager", () => {
       started: markHostClosing,
       wait: hostCloseGate,
     });
-    const binding = await manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const binding = await manager.resolveSession(context("ses_oc_1", directory));
     const closing = manager.close();
     await hostClosing;
 
-    await expect(
-      lock.acquire(workspaceFingerprint(directory), "ses_other"),
-    ).rejects.toBeInstanceOf(WorkspaceBusyError);
+    await expect(lock.acquire(workspaceFingerprint(directory), "ses_other")).rejects.toBeInstanceOf(WorkspaceBusyError);
     finishHostClose();
     await closing;
-    const lease = await lock.acquire(
-      workspaceFingerprint(directory),
-      "ses_other",
-    );
+    const lease = await lock.acquire(workspaceFingerprint(directory), "ses_other");
     await lease.release();
     await binding.release?.();
   });
@@ -553,18 +462,11 @@ describe("MuseSessionManager", () => {
     const first = await manager.resolveSession(context("ses_oc_1", directoryA));
     await first.release?.();
 
-    await expect(
-      manager.resolveSession(context("ses_oc_1", directoryB)),
-    ).rejects.toThrow(/different workspace/);
+    await expect(manager.resolveSession(context("ses_oc_1", directoryB))).rejects.toThrow(/different workspace/);
     await manager.close();
   });
 
-  function parkApproval(
-    exchange: ApprovalExchange,
-    sessionId: string,
-    turnId: string,
-    approvalId = "approval-9",
-  ) {
+  function parkApproval(exchange: ApprovalExchange, sessionId: string, turnId: string, approvalId = "approval-9") {
     return exchange.requestApproval({
       sessionId,
       turnId,
@@ -580,16 +482,10 @@ describe("MuseSessionManager", () => {
     const { manager, calls } = managerAt(root);
     const directory = join(root, "project");
     mkdirSync(directory);
-    const binding = await manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const binding = await manager.resolveSession(context("ses_oc_1", directory));
 
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
-    expect(
-      calls.find((call) => call.method === "session/start")?.params,
-    ).toMatchObject({
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
+    expect(calls.find((call) => call.method === "session/start")?.params).toMatchObject({
       approvalMode: "onRequest",
     });
     await binding.release?.();
@@ -607,9 +503,7 @@ describe("MuseSessionManager", () => {
     const parked = parkApproval(exchange, first.sessionId, "turn-1");
     expect(exchange.pendingApprovalIds()).toEqual(["approval-9"]);
 
-    const matched = await manager.settleApprovalResponses("ses_oc_1", [
-      { approvalId: "approval-9", approved: true },
-    ]);
+    const matched = await manager.settleApprovalResponses("ses_oc_1", [{ approvalId: "approval-9", approved: true }]);
     await parked;
 
     expect(matched).toEqual(["approval-9"]);
@@ -620,9 +514,7 @@ describe("MuseSessionManager", () => {
     // the join path must return the same binding without acquiring.
     const second = await manager.resolveSession(context("ses_oc_1", directory));
     expect(second).toBe(first);
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
     await manager.close();
   });
 
@@ -635,9 +527,9 @@ describe("MuseSessionManager", () => {
     await first.recordTurnAccepted?.("cmd-1", "turn-1");
     parkApproval(exchanges[0] as ApprovalExchange, first.sessionId, "turn-1");
 
-    await expect(
-      manager.resolveSession(context("ses_oc_1", directory)),
-    ).rejects.toBeInstanceOf(MuseApprovalPendingError);
+    await expect(manager.resolveSession(context("ses_oc_1", directory))).rejects.toBeInstanceOf(
+      MuseApprovalPendingError,
+    );
     await manager.close();
   });
 
@@ -676,21 +568,13 @@ describe("MuseSessionManager", () => {
     // and the follow-up resolve must reattach without touching the lease
     // the parked turn still holds. doPrepare passes verdictConsumed because
     // the peek consumed (a re-ask outcome is still a consumption).
-    const reask = await manager.consumeConversationalVerdict(
-      "ses_oc_1",
-      "yes please",
-    );
+    const reask = await manager.consumeConversationalVerdict("ses_oc_1", "yes please");
     expect(reask).toMatchObject({ settledLast: false });
     expect(first.joinParkedTurnId).toBeUndefined();
 
-    const second = await manager.resolveSession(
-      context("ses_oc_1", directory),
-      { verdictConsumed: true },
-    );
+    const second = await manager.resolveSession(context("ses_oc_1", directory), { verdictConsumed: true });
     expect(second).toBe(first);
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
     await manager.close();
   });
 
@@ -725,16 +609,10 @@ describe("MuseSessionManager", () => {
       ],
     });
 
-    const reask = await manager.consumeConversationalVerdict(
-      "ses_oc_1",
-      "fadf",
-    );
+    const reask = await manager.consumeConversationalVerdict("ses_oc_1", "fadf");
     expect(reask).toMatchObject({ settledLast: false });
     expect(reask).not.toHaveProperty("runMessageAsTurn");
-    const deny = await manager.consumeConversationalVerdict(
-      "ses_oc_1",
-      "bvvdaf",
-    );
+    const deny = await manager.consumeConversationalVerdict("ses_oc_1", "bvvdaf");
     expect(deny).toMatchObject({ settledLast: true, runMessageAsTurn: true });
     expect(deny?.text).toContain("That request is closed");
     await manager.close();
@@ -812,14 +690,9 @@ describe("MuseSessionManager", () => {
     expect(queued).toMatchObject({ settledLast: false });
     expect(first.joinParkedTurnId).toBeUndefined();
 
-    const second = await manager.resolveSession(
-      context("ses_oc_1", directory),
-      { verdictConsumed: true },
-    );
+    const second = await manager.resolveSession(context("ses_oc_1", directory), { verdictConsumed: true });
     expect(second).toBe(first);
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
     await manager.close();
   });
 
@@ -852,9 +725,7 @@ describe("MuseSessionManager", () => {
 
     const second = await manager.resolveSession(context("ses_oc_1", directory));
     expect(second).toBe(first);
-    expect(
-      calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "session/start")).toHaveLength(1);
     expect(first.joinParkedTurnId).toBe("turn-1");
     await manager.close();
   });
@@ -869,9 +740,7 @@ describe("MuseSessionManager", () => {
     const first = await manager.resolveSession(context("ses_oc_1", directory));
     await first.recordTurnAccepted?.("cmd-1", "turn-1");
     await first.release?.();
-    expect(
-      await manager.consumeRecoveryDecision("ses_oc_1", "A", directory),
-    ).toBeNull();
+    expect(await manager.consumeRecoveryDecision("ses_oc_1", "A", directory)).toBeNull();
     await manager.close();
   });
 
@@ -890,15 +759,11 @@ describe("MuseSessionManager", () => {
     // unknown, no active turn — exactly the slow-server retry shape.
     // (A plain resolve leaves the entry clean, so no clearing is needed.)
     const registry = new SessionRegistry({ stateDirectory: root });
-    await registry.recordPendingCommand(
-      "ses_oc_1",
-      workspaceFingerprint(directory),
-      {
-        commandId: "0194f3c2-9a1e-7b3c-8d4e-5f6a7b8c9d0e",
-        method: "turn/start",
-        fingerprint: "a".repeat(64),
-      },
-    );
+    await registry.recordPendingCommand("ses_oc_1", workspaceFingerprint(directory), {
+      commandId: "0194f3c2-9a1e-7b3c-8d4e-5f6a7b8c9d0e",
+      method: "turn/start",
+      fingerprint: "a".repeat(64),
+    });
 
     // Same process, live binding: no recovery error, same session resumed.
     const second = await manager.resolveSession(context("ses_oc_1", directory));
@@ -911,26 +776,20 @@ describe("MuseSessionManager", () => {
     const firstAt = managerAt(root);
     const directory = join(root, "project");
     mkdirSync(directory);
-    const first = await firstAt.manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const first = await firstAt.manager.resolveSession(context("ses_oc_1", directory));
     await first.recordTurnAccepted?.("cmd-1", "turn-1");
     await first.release?.();
     await firstAt.manager.close();
 
     // Fresh process, no binding: the crash path offers the choice.
     const restarted = managerAt(root);
-    const kept = await restarted.manager.consumeRecoveryDecision(
-      "ses_oc_1",
-      "B",
-      directory,
-    );
+    const kept = await restarted.manager.consumeRecoveryDecision("ses_oc_1", "B", directory);
     expect(kept).toMatchObject({ abandoned: false });
     expect(kept?.text).toContain("Abandon");
     // The entry still blocks: a direct resolve still fails closed.
-    await expect(
-      restarted.manager.resolveSession(context("ses_oc_1", directory)),
-    ).rejects.toBeInstanceOf(MuseRecoveryChoiceRequiredError);
+    await expect(restarted.manager.resolveSession(context("ses_oc_1", directory))).rejects.toBeInstanceOf(
+      MuseRecoveryChoiceRequiredError,
+    );
     await restarted.manager.close();
   });
 
@@ -939,32 +798,21 @@ describe("MuseSessionManager", () => {
     const firstAt = managerAt(root);
     const directory = join(root, "project");
     mkdirSync(directory);
-    const first = await firstAt.manager.resolveSession(
-      context("ses_oc_1", directory),
-    );
+    const first = await firstAt.manager.resolveSession(context("ses_oc_1", directory));
     await first.recordTurnAccepted?.("cmd-1", "turn-1");
     await first.release?.();
     await firstAt.manager.close();
 
     const restarted = managerAt(root);
-    const abandoned = await restarted.manager.consumeRecoveryDecision(
-      "ses_oc_1",
-      "A",
-      directory,
-    );
+    const abandoned = await restarted.manager.consumeRecoveryDecision("ses_oc_1", "A", directory);
     expect(abandoned).toMatchObject({ abandoned: true });
     expect(abandoned?.text).toContain("Re-prompt");
-    const stored = await new SessionRegistry({ stateDirectory: root }).get(
-      "ses_oc_1",
-      workspaceFingerprint(directory),
-    );
+    const stored = await new SessionRegistry({ stateDirectory: root }).get("ses_oc_1", workspaceFingerprint(directory));
     expect(stored).toBeUndefined();
     // A follow-up resolves cleanly and starts a fresh session (the fake
     // reuses session ids per harness, so assert a clean re-created entry).
     await restarted.manager.resolveSession(context("ses_oc_1", directory));
-    expect(
-      restarted.calls.filter((call) => call.method === "session/start"),
-    ).toHaveLength(1);
+    expect(restarted.calls.filter((call) => call.method === "session/start")).toHaveLength(1);
     const recreated = await new SessionRegistry({ stateDirectory: root }).get(
       "ses_oc_1",
       workspaceFingerprint(directory),
@@ -981,12 +829,8 @@ describe("MuseSessionManager", () => {
     mkdirSync(directory);
     await manager.resolveSession(context("ses_oc_1", directory));
 
-    expect(
-      await manager.consumeRecoveryDecision("ses_oc_1", "A", directory),
-    ).toBeNull();
-    expect(
-      await manager.consumeRecoveryDecision("unknown", "A", directory),
-    ).toBeNull();
+    expect(await manager.consumeRecoveryDecision("ses_oc_1", "A", directory)).toBeNull();
+    expect(await manager.consumeRecoveryDecision("unknown", "A", directory)).toBeNull();
     await manager.close();
   });
 
@@ -1002,9 +846,7 @@ describe("MuseSessionManager", () => {
     await first.recordTurnCompleted?.("turn-1", "completed");
     void parked;
 
-    const matched = await manager.settleApprovalResponses("ses_oc_1", [
-      { approvalId: "approval-9", approved: true },
-    ]);
+    const matched = await manager.settleApprovalResponses("ses_oc_1", [{ approvalId: "approval-9", approved: true }]);
 
     expect(matched).toEqual(["approval-9"]);
     expect(first.joinParkedTurnId).toBeUndefined();
@@ -1082,18 +924,12 @@ describe("MuseSessionManager", () => {
       ],
     });
 
-    const reask = await manager.consumeConversationalVerdict(
-      "ses_oc_1",
-      "yes please",
-    );
+    const reask = await manager.consumeConversationalVerdict("ses_oc_1", "yes please");
     expect(reask).toMatchObject({ settledLast: false });
     expect(reask?.text).toContain("yes please");
     expect(exchange.pendingApprovalIds()).toEqual(["approval-9"]);
 
-    const denied = await manager.consumeConversationalVerdict(
-      "ses_oc_1",
-      "uh huh",
-    );
+    const denied = await manager.consumeConversationalVerdict("ses_oc_1", "uh huh");
     const verdict = await parked;
     expect(verdict).toMatchObject({ approved: false });
     expect(denied).toMatchObject({ settledLast: true });
@@ -1161,10 +997,7 @@ describe("MuseSessionManager", () => {
     expect(queued?.text).toContain("Recorded: Allow once (once).");
     expect(queued?.text).toContain("edit_file");
 
-    const last = await manager.consumeConversationalVerdict(
-      "ses_oc_1",
-      "Write file",
-    );
+    const last = await manager.consumeConversationalVerdict("ses_oc_1", "Write file");
     expect(await secondParked).toMatchObject({ choiceId: "write-once" });
     expect(last).toMatchObject({ settledLast: true });
     expect(first.joinParkedTurnId).toBe("turn-1");
@@ -1230,18 +1063,12 @@ describe("MuseSessionManager", () => {
       ],
     });
 
-    const reask = await manager.consumeConversationalAnswer(
-      "ses_oc_1",
-      "yellow",
-    );
+    const reask = await manager.consumeConversationalAnswer("ses_oc_1", "yellow");
     expect(reask).toMatchObject({ settledLast: false });
     expect(reask?.text).toContain("yellow");
     expect(exchange.pendingUserInputIds()).toEqual(["ui-1"]);
 
-    const cancelled = await manager.consumeConversationalAnswer(
-      "ses_oc_1",
-      "huh",
-    );
+    const cancelled = await manager.consumeConversationalAnswer("ses_oc_1", "huh");
     expect(cancelled).toMatchObject({ settledLast: true });
     expect(cancelled?.text).toContain("Cancelled");
     expect(cancelled?.text).toContain("no valid option was given");
@@ -1276,10 +1103,7 @@ describe("MuseSessionManager", () => {
       ],
     });
 
-    const outcome = await manager.consumeConversationalAnswer(
-      "ses_oc_1",
-      "cheese, basil",
-    );
+    const outcome = await manager.consumeConversationalAnswer("ses_oc_1", "cheese, basil");
     expect(outcome).toMatchObject({ settledLast: true });
     expect(outcome?.text).toContain("multiple selections");
     expect(exchange.pendingUserInputIds()).toEqual([]);
@@ -1322,14 +1146,8 @@ describe("MuseSessionManager", () => {
     mkdirSync(directory);
     const first = await manager.resolveSession(context("ses_oc_1", directory));
     await first.recordTurnAccepted?.("cmd-1", "turn-1");
-    const parked = parkApproval(
-      exchanges[0] as ApprovalExchange,
-      first.sessionId,
-      "turn-1",
-    );
-    const matched = await manager.settleApprovalResponses("ses_oc_1", [
-      { approvalId: "approval-9", approved: true },
-    ]);
+    const parked = parkApproval(exchanges[0] as ApprovalExchange, first.sessionId, "turn-1");
+    const matched = await manager.settleApprovalResponses("ses_oc_1", [{ approvalId: "approval-9", approved: true }]);
     await parked;
 
     expect(matched).toEqual(["approval-9"]);

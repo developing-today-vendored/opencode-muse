@@ -30,9 +30,7 @@ describe("Contributor billing lane", () => {
         error = caught;
       }
       expect(error).toBeInstanceOf(MuseInvalidConfigError);
-      expect((error as MuseInvalidConfigError).code).toBe(
-        "MUSE_INVALID_CONFIG",
-      );
+      expect((error as MuseInvalidConfigError).code).toBe("MUSE_INVALID_CONFIG");
     }
   });
 
@@ -42,20 +40,8 @@ describe("Contributor billing lane", () => {
   });
 
   test("contributor.buildsOneBaseArgvForEveryServeHost", () => {
-    expect(baseServeArgs("meta", "on")).toEqual([
-      "serve",
-      "--provider",
-      "meta",
-      "--contributor-mode",
-      "on",
-    ]);
-    expect(baseServeArgs("meta", "off")).toEqual([
-      "serve",
-      "--provider",
-      "meta",
-      "--contributor-mode",
-      "off",
-    ]);
+    expect(baseServeArgs("meta", "on")).toEqual(["serve", "--provider", "meta", "--contributor-mode", "on"]);
+    expect(baseServeArgs("meta", "off")).toEqual(["serve", "--provider", "meta", "--contributor-mode", "off"]);
   });
 
   test("contributor.capabilityCheckPassesWhenTheCliAdvertisesTheFlag", async () => {

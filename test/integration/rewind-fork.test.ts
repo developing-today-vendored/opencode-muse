@@ -27,8 +27,7 @@ const selection: MuseModelSelection = {
 };
 
 afterEach(() => {
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
 function makeRoot(): string {
@@ -37,9 +36,7 @@ function makeRoot(): string {
   return root;
 }
 
-function prompt(
-  messages: Array<Record<string, unknown>>,
-): LanguageModelV3Prompt {
+function prompt(messages: Array<Record<string, unknown>>): LanguageModelV3Prompt {
   return messages as unknown as LanguageModelV3Prompt;
 }
 
@@ -108,18 +105,14 @@ describe("rewind/fork remains fail-closed on the pinned runtime", () => {
       },
     };
     const model = createMuseLanguageModel(runtime, modelId);
-    const error = await model
-      .doGenerate({ prompt: current, headers } as never)
-      .then(
-        () => undefined,
-        (reason: unknown) => reason as Error,
-      );
+    const error = await model.doGenerate({ prompt: current, headers } as never).then(
+      () => undefined,
+      (reason: unknown) => reason as Error,
+    );
 
     expect(error?.name).toBe("MuseTranscriptDivergedError");
     expect(error?.message).toMatch(/fresh Muse session/i);
     expect(calls).toEqual([]);
-    expect(readFileSync(marker, "utf8")).toBe(
-      "workspace state must not be rolled back",
-    );
+    expect(readFileSync(marker, "utf8")).toBe("workspace state must not be rolled back");
   });
 });

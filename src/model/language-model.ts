@@ -1,8 +1,4 @@
-import type {
-  LanguageModelV3,
-  LanguageModelV3CallOptions,
-  LanguageModelV3StreamPart,
-} from "@ai-sdk/provider";
+import type { LanguageModelV3, LanguageModelV3CallOptions, LanguageModelV3StreamPart } from "@ai-sdk/provider";
 import { createHash } from "node:crypto";
 import {
   MspCommandRejectedError,
@@ -17,12 +13,7 @@ import {
 import type { MspNotification } from "../msp/client.js";
 import { notificationCursorKey } from "../msp/notification.js";
 import { MUSE_CONTEXT_HEADERS, readRequestContext } from "./context.js";
-import {
-  classifyMetaRequest,
-  makeCompactionDigest,
-  makeLocalTitle,
-  type MetaRequestClass,
-} from "./meta.js";
+import { classifyMetaRequest, makeCompactionDigest, makeLocalTitle, type MetaRequestClass } from "./meta.js";
 import { promptContainsCompactionFingerprint } from "../session/fingerprint.js";
 import {
   extractApprovalResponses,
@@ -37,10 +28,7 @@ import { MuseStreamMapper, resultUsage } from "./stream.js";
 import type { MuseModelSelection, RequestContext } from "../types.js";
 import type { UserInputQuestion as UserInputQuestionShape } from "../msp/user-input.js";
 import type { TranscribeAudio } from "../msp/transcribe.js";
-import {
-  pendingFirstTurnNotices,
-  resolveStagingRoot,
-} from "../msp/worktree.js";
+import { pendingFirstTurnNotices, resolveStagingRoot } from "../msp/worktree.js";
 import type { StagePdfOutcome } from "../msp/pdf.js";
 
 export interface MuseTurnHost {
@@ -53,11 +41,7 @@ export interface MuseTurnHost {
     method: string,
     params?: Record<string, unknown>,
   ): Promise<TResult>;
-  subscribe(
-    sessionId: string,
-    after?: string,
-    signal?: AbortSignal,
-  ): AsyncIterable<MspNotification>;
+  subscribe(sessionId: string, after?: string, signal?: AbortSignal): AsyncIterable<MspNotification>;
   close?(): Promise<void>;
 }
 
@@ -70,23 +54,12 @@ export interface MuseTurnSession {
   contextAllowlist: readonly ContextFragment[];
   contextError?: string;
   replayAfterCursor?: string;
-  currentSelection?: Pick<
-    MuseModelSelection,
-    "providerId" | "modelId" | "profileId"
-  >;
-  recordPendingCommand?(input: {
-    commandId: string;
-    method: string;
-    fingerprint: string;
-  }): Promise<void>;
+  currentSelection?: Pick<MuseModelSelection, "providerId" | "modelId" | "profileId">;
+  recordPendingCommand?(input: { commandId: string; method: string; fingerprint: string }): Promise<void>;
   clearPendingCommand?(commandId: string): Promise<void>;
   recordTurnAccepted?(commandId: string, turnId: string): Promise<void>;
   updateCursor?(cursor: string): Promise<void>;
-  recordTurnCompleted?(
-    turnId: string,
-    terminal: string,
-    usage?: Record<string, unknown>,
-  ): Promise<void>;
+  recordTurnCompleted?(turnId: string, terminal: string, usage?: Record<string, unknown>): Promise<void>;
   release?(): Promise<void>;
   /** Session workspace override (#34); PDF staging follows the session onto its worktree. Unverified path stays undefined. */
   worktree?: { path?: string; branch?: string };
@@ -106,15 +79,9 @@ export interface MuseTurnSession {
 
 export interface MuseLanguageRuntime {
   selectionIndex: ReadonlyMap<string, MuseModelSelection>;
-  resolveSession(
-    context: RequestContext,
-    options?: { verdictConsumed?: boolean },
-  ): Promise<MuseTurnSession>;
+  resolveSession(context: RequestContext, options?: { verdictConsumed?: boolean }): Promise<MuseTurnSession>;
   videoChunkBytes?: number;
-  settleApprovalResponses?(
-    sessionID: string,
-    responses: ApprovalResponse[],
-  ): Promise<string[]>;
+  settleApprovalResponses?(sessionID: string, responses: ApprovalResponse[]): Promise<string[]>;
   /**
    * Interpret a message as the recovery decision for a poisoned registry
    * entry. Returns null when the entry is clean (normal turn flow).
@@ -135,9 +102,7 @@ export interface MuseLanguageRuntime {
    * before resolving (and its workspace lease). Absent behaves as no
    * history: the peek falls back to the final user turn.
    */
-  previousTranscriptFingerprints?(
-    sessionID: string,
-  ): readonly string[] | undefined;
+  previousTranscriptFingerprints?(sessionID: string): readonly string[] | undefined;
   hasParkedApprovals?(sessionID: string): boolean | Promise<boolean>;
   disarmParkedJoin?(sessionID: string): void;
   consumeConversationalVerdict?(
@@ -158,10 +123,7 @@ export interface MuseLanguageRuntime {
         toolName?: string;
       }
     | undefined;
-  consumeConversationalAnswer?(
-    sessionID: string,
-    text: string,
-  ): Promise<{ text: string; settledLast: boolean } | null>;
+  consumeConversationalAnswer?(sessionID: string, text: string): Promise<{ text: string; settledLast: boolean } | null>;
   describeCurrentUserInputQuestion?(
     sessionID: string,
   ): { question: UserInputQuestionShape; toolName?: string } | undefined;
@@ -171,10 +133,7 @@ export interface MuseLanguageRuntime {
    * PDF workspace staging (#33): bound to the requesting workspace
    * directory. Absent preserves the unsupported-media rejection.
    */
-  stagePdfAttachment?: (
-    directory: string,
-    bytes: Uint8Array,
-  ) => Promise<StagePdfOutcome>;
+  stagePdfAttachment?: (directory: string, bytes: Uint8Array) => Promise<StagePdfOutcome>;
 }
 
 export interface MuseTurnExecution {
@@ -188,9 +147,7 @@ export interface MuseTurnExecution {
 /** Verdict text is the concatenated user text, if any; media alone never decides. */
 function userTextOf(parts: ExtractedTurnPart[]): string {
   return parts
-    .filter(
-      (part): part is { type: "text"; text: string } => part.type === "text",
-    )
+    .filter((part): part is { type: "text"; text: string } => part.type === "text")
     .map((part) => part.text)
     .join("\n")
     .trim();
@@ -203,12 +160,8 @@ function describeApprovals(runtime: MuseLanguageRuntime, sessionID: string) {
 }
 
 /** Bridge question rendering to the stream mapper for one OpenCode session. */
-function describeUserInputQuestion(
-  runtime: MuseLanguageRuntime,
-  sessionID: string,
-) {
-  return (_userInputId: string) =>
-    runtime.describeCurrentUserInputQuestion?.(sessionID);
+function describeUserInputQuestion(runtime: MuseLanguageRuntime, sessionID: string) {
+  return (_userInputId: string) => runtime.describeCurrentUserInputQuestion?.(sessionID);
 }
 
 /** A verdict turn that needs no Muse turn: re-asks and queued prompts. */
@@ -225,15 +178,11 @@ function syntheticVerdictExecution(): MuseTurnExecution {
 const DEFAULT_VIDEO_CHUNK_BYTES = 6 * 1024 * 1024;
 
 function fingerprint(method: string, params: Record<string, unknown>): string {
-  return createHash("sha256")
-    .update(JSON.stringify({ method, params }))
-    .digest("hex");
+  return createHash("sha256").update(JSON.stringify({ method, params })).digest("hex");
 }
 
 function sameSelection(
-  current:
-    | Pick<MuseModelSelection, "providerId" | "modelId" | "profileId">
-    | undefined,
+  current: Pick<MuseModelSelection, "providerId" | "modelId" | "profileId"> | undefined,
   next: MuseModelSelection,
 ): boolean {
   return (
@@ -250,21 +199,13 @@ function sameSelection(
  * approval gate, so there is nothing gated to undo; if it already
  * completed, the fresh turn proceeds regardless.
  */
-async function interruptParkedTurn(
-  session: MuseTurnSession,
-  turnId: string,
-): Promise<void> {
+async function interruptParkedTurn(session: MuseTurnSession, turnId: string): Promise<void> {
   try {
-    await submitCommand(
-      session,
-      "turn/interrupt",
-      session.host.mintCommandId(),
-      {
-        sessionId: session.sessionId,
-        turnId,
-        retract: true,
-      },
-    );
+    await submitCommand(session, "turn/interrupt", session.host.mintCommandId(), {
+      sessionId: session.sessionId,
+      turnId,
+      retract: true,
+    });
   } catch {
     // The parked turn may already have completed; never fail the user's
     // fresh turn because the cleanup raced it.
@@ -300,8 +241,7 @@ async function submitCommand(
   } catch (error) {
     // A typed command rejection is an explicit refusal. Timeouts and transport
     // loss leave the pending fingerprint for recovery; never retry with a new ID.
-    if (error instanceof MspCommandRejectedError)
-      await session.clearPendingCommand?.(commandId);
+    if (error instanceof MspCommandRejectedError) await session.clearPendingCommand?.(commandId);
     throw error;
   }
 }
@@ -318,26 +258,14 @@ async function mapVideoParts(
       result.push(part);
       continue;
     }
-    if (signal?.aborted)
-      throw new DOMException(
-        "Muse request aborted before turn start",
-        "AbortError",
-      );
+    if (signal?.aborted) throw new DOMException("Muse request aborted before turn start", "AbortError");
     const bytes = Buffer.from(part.base64Data, "base64");
-    if (bytes.byteLength !== part.totalBytes || bytes.byteLength === 0)
-      throw new MspProtocolError("media/upload");
+    if (bytes.byteLength !== part.totalBytes || bytes.byteLength === 0) throw new MspProtocolError("media/upload");
     const uploadId = session.host.mintCommandId();
     const chunkCount = Math.ceil(bytes.byteLength / chunkBytes);
     for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
-      if (signal?.aborted)
-        throw new DOMException(
-          "Muse request aborted before turn start",
-          "AbortError",
-        );
-      const chunk = bytes.subarray(
-        chunkIndex * chunkBytes,
-        Math.min(bytes.byteLength, (chunkIndex + 1) * chunkBytes),
-      );
+      if (signal?.aborted) throw new DOMException("Muse request aborted before turn start", "AbortError");
+      const chunk = bytes.subarray(chunkIndex * chunkBytes, Math.min(bytes.byteLength, (chunkIndex + 1) * chunkBytes));
       const commandId = session.host.mintCommandId();
       const receipt = await submitCommand(session, "media/upload", commandId, {
         sessionId: session.sessionId,
@@ -348,27 +276,20 @@ async function mapVideoParts(
         totalBytes: bytes.byteLength,
         chunkBase64: Buffer.from(chunk).toString("base64"),
       });
-      if (receipt.uploadId !== uploadId)
-        throw new MspProtocolError("media/upload");
+      if (receipt.uploadId !== uploadId) throw new MspProtocolError("media/upload");
     }
     result.push({ type: "video", uploadId });
   }
   return result;
 }
 
-function eventTurnId(
-  notification: MspNotification,
-  itemTurnIds: Map<string, string>,
-): string | undefined {
+function eventTurnId(notification: MspNotification, itemTurnIds: Map<string, string>): string | undefined {
   const params = notification.params ?? {};
   if (typeof params.turnId === "string") return params.turnId;
-  const item = params.item as
-    { itemId?: unknown; turnId?: unknown } | undefined;
-  if (typeof item?.itemId === "string" && typeof item.turnId === "string")
-    itemTurnIds.set(item.itemId, item.turnId);
+  const item = params.item as { itemId?: unknown; turnId?: unknown } | undefined;
+  if (typeof item?.itemId === "string" && typeof item.turnId === "string") itemTurnIds.set(item.itemId, item.turnId);
   if (typeof item?.turnId === "string") return item.turnId;
-  if (notification.method === "item/delta" && typeof params.itemId === "string")
-    return itemTurnIds.get(params.itemId);
+  if (notification.method === "item/delta" && typeof params.itemId === "string") return itemTurnIds.get(params.itemId);
   return undefined;
 }
 
@@ -382,20 +303,16 @@ async function* pageGapNotifications(
   const eventKeys = new Set<string>();
   for (let pageNumber = 0; pageNumber < 100; pageNumber += 1) {
     const requestCursor = cursor;
-    const page = await host.request<{ events?: unknown; nextCursor?: unknown }>(
-      "view/page",
-      {
-        sessionId,
-        cursor,
-        direction: "forward",
-        limit: 1000,
-      },
-    );
+    const page = await host.request<{ events?: unknown; nextCursor?: unknown }>("view/page", {
+      sessionId,
+      cursor,
+      direction: "forward",
+      limit: 1000,
+    });
     if (!Array.isArray(page.events)) throw new MspProtocolError("view/page");
     let boundaryReached = false;
     for (const event of page.events) {
-      if (typeof event !== "object" || event === null)
-        throw new MspProtocolError("view/page");
+      if (typeof event !== "object" || event === null) throw new MspProtocolError("view/page");
       const record = event as { method?: unknown; params?: unknown };
       const params = record.params as Record<string, unknown> | undefined;
       if (
@@ -481,9 +398,7 @@ export async function runMuseTurn(
       ? { sessionId: session.sessionId, turnId }
       : { sessionId: session.sessionId, turnId, retract: true };
     cancelPromise = denyParked().then(() =>
-      submitCommand(session, method, session.host.mintCommandId(), params).then(
-        () => {},
-      ),
+      submitCommand(session, method, session.host.mintCommandId(), params).then(() => {}),
     );
     return cancelPromise;
   };
@@ -502,11 +417,7 @@ export async function runMuseTurn(
       disposition = "joined";
       subscriptionController = new AbortController();
       subscription = session.host
-        .subscribe(
-          session.sessionId,
-          session.replayAfterCursor,
-          subscriptionController.signal,
-        )
+        .subscribe(session.sessionId, session.replayAfterCursor, subscriptionController.signal)
         [Symbol.asyncIterator]();
       firstNotification = subscription.next();
       accepted = true;
@@ -516,37 +427,18 @@ export async function runMuseTurn(
           providerId: context.museSelection.providerId,
           modelId: context.museSelection.modelId,
         };
-        if (context.museSelection.profileId !== null)
-          model.profileId = context.museSelection.profileId;
-        await submitCommand(
-          session,
-          "session/setModel",
-          session.host.mintCommandId(),
-          {
-            sessionId: session.sessionId,
-            model,
-          },
-        );
+        if (context.museSelection.profileId !== null) model.profileId = context.museSelection.profileId;
+        await submitCommand(session, "session/setModel", session.host.mintCommandId(), {
+          sessionId: session.sessionId,
+          model,
+        });
       }
 
-      const inputParts = await mapVideoParts(
-        session,
-        input,
-        options.abortSignal,
-        runtime.videoChunkBytes,
-      );
-      if (options.abortSignal?.aborted)
-        throw new DOMException(
-          "Muse request aborted before turn start",
-          "AbortError",
-        );
+      const inputParts = await mapVideoParts(session, input, options.abortSignal, runtime.videoChunkBytes);
+      if (options.abortSignal?.aborted) throw new DOMException("Muse request aborted before turn start", "AbortError");
       subscriptionController = new AbortController();
       subscription = session.host
-        .subscribe(
-          session.sessionId,
-          session.replayAfterCursor,
-          subscriptionController.signal,
-        )
+        .subscribe(session.sessionId, session.replayAfterCursor, subscriptionController.signal)
         [Symbol.asyncIterator]();
       firstNotification = subscription.next();
       const params: Record<string, unknown> = {
@@ -554,16 +446,8 @@ export async function runMuseTurn(
         input: inputParts,
       };
       if (context.effort) params.reasoningEffort = context.effort;
-      const ack = await submitCommand(
-        session,
-        "turn/start",
-        turnCommandId,
-        params,
-      );
-      if (
-        typeof ack.turnId !== "string" ||
-        typeof ack.disposition !== "string"
-      ) {
+      const ack = await submitCommand(session, "turn/start", turnCommandId, params);
+      if (typeof ack.turnId !== "string" || typeof ack.disposition !== "string") {
         throw new MspProtocolError("turn/start");
       }
       turnId = ack.turnId;
@@ -577,13 +461,10 @@ export async function runMuseTurn(
       [Symbol.asyncIterator]: async function* () {
         const itemTurnIds = new Map<string, string>();
         const seenNotifications = new Set<string>();
-        const processNotification = async function* (
-          notification: MspNotification,
-        ): AsyncIterable<MspNotification> {
+        const processNotification = async function* (notification: MspNotification): AsyncIterable<MspNotification> {
           const params = notification.params ?? {};
           if (params.sessionId !== session.sessionId) return;
-          if (typeof params.viewCursor === "string")
-            await session.updateCursor?.(params.viewCursor);
+          if (typeof params.viewCursor === "string") await session.updateCursor?.(params.viewCursor);
           const notificationTurnId = eventTurnId(notification, itemTurnIds);
           if (notificationTurnId !== turnId) return;
           yield notification;
@@ -594,21 +475,14 @@ export async function runMuseTurn(
           ) {
             terminalSeen = true;
             const terminal =
-              notification.method === "turn/completed" &&
-              typeof params.terminal === "string"
+              notification.method === "turn/completed" && typeof params.terminal === "string"
                 ? params.terminal
                 : notification.method === "turn/unqueued"
                   ? "unqueued"
                   : "retracted";
-            await session.recordTurnCompleted?.(
-              turnId!,
-              terminal,
-              params.usage as Record<string, unknown> | undefined,
-            );
+            await session.recordTurnCompleted?.(turnId!, terminal, params.usage as Record<string, unknown> | undefined);
             if (terminal === "completed" && transcriptFingerprints) {
-              await session.commitTranscriptFingerprints?.(
-                transcriptFingerprints,
-              );
+              await session.commitTranscriptFingerprints?.(transcriptFingerprints);
             }
           }
         };
@@ -617,25 +491,17 @@ export async function runMuseTurn(
           while (!next.done) {
             const notification = next.value;
             const params = notification.params ?? {};
-            if (
-              notification.method === "view/gap" &&
-              params.sessionId === session.sessionId
-            ) {
-              if (
-                typeof params.after !== "string" ||
-                typeof params.next !== "string"
-              )
+            if (notification.method === "view/gap" && params.sessionId === session.sessionId) {
+              if (typeof params.after !== "string" || typeof params.next !== "string")
                 throw new MspProtocolError("view/gap");
-              for await (const replay of pageGapNotifications(
-                session.host,
-                session.sessionId,
-                { after: params.after, next: params.next },
-              )) {
+              for await (const replay of pageGapNotifications(session.host, session.sessionId, {
+                after: params.after,
+                next: params.next,
+              })) {
                 const replayKey = notificationCursorKey(replay);
                 if (replayKey && seenNotifications.has(replayKey)) continue;
                 if (replayKey) seenNotifications.add(replayKey);
-                for await (const output of processNotification(replay))
-                  yield output;
+                for await (const output of processNotification(replay)) yield output;
                 if (terminalSeen) return;
               }
             } else {
@@ -645,8 +511,7 @@ export async function runMuseTurn(
                 continue;
               }
               if (notificationKey) seenNotifications.add(notificationKey);
-              for await (const output of processNotification(notification))
-                yield output;
+              for await (const output of processNotification(notification)) yield output;
               if (terminalSeen) return;
             }
             next = await subscription!.next();
@@ -658,8 +523,7 @@ export async function runMuseTurn(
           await subscription?.return?.();
           // The joining call owns the lease now; the superseded owner detaches
           // without releasing. The first release wins; exactly one runs.
-          if (session.handoffLeaseToJoiner)
-            session.handoffLeaseToJoiner = false;
+          if (session.handoffLeaseToJoiner) session.handoffLeaseToJoiner = false;
           else await session.release?.();
         }
       },
@@ -690,29 +554,18 @@ export async function runMuseTurn(
               if (typeof params.viewCursor === "string") {
                 await session.updateCursor?.(params.viewCursor).catch(() => {});
               }
-              if (
-                ["turn/completed", "turn/unqueued", "turn/retracted"].includes(
-                  notification.method,
-                )
-              ) {
+              if (["turn/completed", "turn/unqueued", "turn/retracted"].includes(notification.method)) {
                 const terminal =
-                  notification.method === "turn/completed" &&
-                  typeof params.terminal === "string"
+                  notification.method === "turn/completed" && typeof params.terminal === "string"
                     ? params.terminal
                     : notification.method === "turn/unqueued"
                       ? "unqueued"
                       : "retracted";
                 await session
-                  .recordTurnCompleted?.(
-                    turnId!,
-                    terminal,
-                    params.usage as Record<string, unknown> | undefined,
-                  )
+                  .recordTurnCompleted?.(turnId!, terminal, params.usage as Record<string, unknown> | undefined)
                   .catch(() => {});
                 if (terminal === "completed" && transcriptFingerprints) {
-                  await session
-                    .commitTranscriptFingerprints?.(transcriptFingerprints)
-                    .catch(() => {});
+                  await session.commitTranscriptFingerprints?.(transcriptFingerprints).catch(() => {});
                 }
                 break;
               }
@@ -724,8 +577,7 @@ export async function runMuseTurn(
         } finally {
           subscriptionController?.abort();
           await subscription?.return?.().catch(() => {});
-          if (session.handoffLeaseToJoiner)
-            session.handoffLeaseToJoiner = false;
+          if (session.handoffLeaseToJoiner) session.handoffLeaseToJoiner = false;
           else await session.release?.().catch(() => {});
         }
       })();
@@ -734,9 +586,7 @@ export async function runMuseTurn(
       await firstNotification?.catch(() => undefined);
       await subscription?.return?.();
       const commandMethod = (error as { method?: unknown } | null)?.method;
-      const ambiguousTurnStart =
-        commandMethod === "turn/start" &&
-        !(error instanceof MspCommandRejectedError);
+      const ambiguousTurnStart = commandMethod === "turn/start" && !(error instanceof MspCommandRejectedError);
       // A failed join never owned the lease; the parked owner still holds it.
       if (!ambiguousTurnStart && !joinedTurn) await session.release?.();
     }
@@ -744,10 +594,7 @@ export async function runMuseTurn(
   }
 }
 
-function contextErrorToException(error: {
-  code: string;
-  field: string;
-}): MuseBridgeError {
+function contextErrorToException(error: { code: string; field: string }): MuseBridgeError {
   return new MuseBridgeError(
     "MUSE_UNSUPPORTED_REQUEST",
     `Muse model request context is ${error.code} (${error.field})`,
@@ -755,37 +602,24 @@ function contextErrorToException(error: {
   );
 }
 
-function inputErrorToException(error: {
-  code: string;
-  field?: string;
-  mediaType?: string;
-}): Error {
-  if (error.code === "transcript-diverged")
-    return new MuseTranscriptDivergedError();
-  return new MuseUnsupportedInputError(
-    error.field ?? error.mediaType ?? error.code,
-  );
+function inputErrorToException(error: { code: string; field?: string; mediaType?: string }): Error {
+  if (error.code === "transcript-diverged") return new MuseTranscriptDivergedError();
+  return new MuseUnsupportedInputError(error.field ?? error.mediaType ?? error.code);
 }
 
-function ignoredOptionWarnings(
-  ignoredOptions: readonly string[],
-): Array<Record<string, unknown>> {
+function ignoredOptionWarnings(ignoredOptions: readonly string[]): Array<Record<string, unknown>> {
   return ignoredOptions.map((feature) => ({
     type: "unsupported",
     feature,
-    details:
-      "Muse MSP does not expose this per-turn option; the setting was ignored.",
+    details: "Muse MSP does not expose this per-turn option; the setting was ignored.",
   }));
 }
 
-function requestKindFromHeaders(
-  options: LanguageModelV3CallOptions,
-): string | undefined {
+function requestKindFromHeaders(options: LanguageModelV3CallOptions): string | undefined {
   const headers = options.headers;
   if (!headers) return undefined;
   const name = MUSE_CONTEXT_HEADERS.kind.toLowerCase();
-  for (const [key, value] of Object.entries(headers))
-    if (key.toLowerCase() === name) return value;
+  for (const [key, value] of Object.entries(headers)) if (key.toLowerCase() === name) return value;
   return undefined;
 }
 
@@ -793,10 +627,7 @@ function classifyCall(options: LanguageModelV3CallOptions): MetaRequestClass {
   return classifyMetaRequest(requestKindFromHeaders(options), options.prompt);
 }
 
-function localMetaText(
-  kind: "title" | "compaction",
-  options: LanguageModelV3CallOptions,
-): string {
+function localMetaText(kind: "title" | "compaction", options: LanguageModelV3CallOptions): string {
   return kind === "title"
     ? makeLocalTitle(options.prompt)
     : makeCompactionDigest(options.prompt, options.maxOutputTokens);
@@ -814,10 +645,7 @@ function localMetaGenerateResult(
   } as unknown as Awaited<ReturnType<LanguageModelV3["doGenerate"]>>;
 }
 
-function localMetaStream(
-  kind: "title" | "compaction",
-  text: string,
-): ReadableStream<LanguageModelV3StreamPart> {
+function localMetaStream(kind: "title" | "compaction", text: string): ReadableStream<LanguageModelV3StreamPart> {
   return new ReadableStream<LanguageModelV3StreamPart>({
     start(controller) {
       controller.enqueue({
@@ -849,43 +677,29 @@ function localMetaStream(
   });
 }
 
-export function createMuseLanguageModel(
-  runtime: MuseLanguageRuntime,
-  modelID: string,
-): LanguageModelV3 {
-  const doPrepare = async (
-    options: LanguageModelV3CallOptions,
-    allowParkedJoin: boolean,
-  ) => {
+export function createMuseLanguageModel(runtime: MuseLanguageRuntime, modelID: string): LanguageModelV3 {
+  const doPrepare = async (options: LanguageModelV3CallOptions, allowParkedJoin: boolean) => {
     const requestKind = classifyCall(options);
-    if (requestKind !== "agent")
-      throw new MuseUnsupportedRequestError(requestKind);
+    if (requestKind !== "agent") throw new MuseUnsupportedRequestError(requestKind);
     const context = readRequestContext(options, runtime.selectionIndex);
     if ("type" in context) throw contextErrorToException(context);
-    if (context.kind !== "primary")
-      throw new MuseUnsupportedRequestError(context.kind);
+    if (context.kind !== "primary") throw new MuseUnsupportedRequestError(context.kind);
     const supportedOptions = validateModelOptions(options);
-    if (!supportedOptions.ok)
-      throw inputErrorToException(supportedOptions.error);
+    if (!supportedOptions.ok) throw inputErrorToException(supportedOptions.error);
     const initialExtraction = await extractTurnInput(options.prompt, [], [], {
       signal: options.abortSignal,
       transcribeAudio: runtime.transcribeAudioClip,
       stagePdfAttachment: runtime.stagePdfAttachment
-        ? (bytes: Uint8Array) =>
-            runtime.stagePdfAttachment!(context.directory, bytes)
+        ? (bytes: Uint8Array) => runtime.stagePdfAttachment!(context.directory, bytes)
         : undefined,
     });
-    if (!initialExtraction.ok)
-      throw inputErrorToException(initialExtraction.error);
+    if (!initialExtraction.ok) throw inputErrorToException(initialExtraction.error);
     const approvalResponses = extractApprovalResponses(options.prompt);
     if (!allowParkedJoin && approvalResponses.length > 0) {
       if (await runtime.hasParkedApprovals?.(context.sessionID)) {
         throw new MuseUnsupportedRequestError("approval-response");
       }
-      await runtime.settleApprovalResponses?.(
-        context.sessionID,
-        approvalResponses,
-      );
+      await runtime.settleApprovalResponses?.(context.sessionID, approvalResponses);
     }
     if (allowParkedJoin && approvalResponses.length > 0) {
       if (!runtime.settleApprovalResponses) {
@@ -893,10 +707,7 @@ export function createMuseLanguageModel(
           throw new MuseUnsupportedRequestError("approval-response");
         }
       } else {
-        await runtime.settleApprovalResponses(
-          context.sessionID,
-          approvalResponses,
-        );
+        await runtime.settleApprovalResponses(context.sessionID, approvalResponses);
       }
     }
     // Conversational verdict peek: try the fresh user text against parked
@@ -907,23 +718,15 @@ export function createMuseLanguageModel(
     // verdict reattaches lease-free; anything else resolves normally.
     // The peek is text-only (no transcription/staging yet): media-only
     // replies peek as "" and stay on today's post-resolve path.
-    const peekPrints =
-      runtime.previousTranscriptFingerprints?.(context.sessionID) ?? [];
-    const peekText =
-      approvalResponses.length === 0
-        ? latestUserText(options.prompt, peekPrints)
-        : "";
+    const peekPrints = runtime.previousTranscriptFingerprints?.(context.sessionID) ?? [];
+    const peekText = approvalResponses.length === 0 ? latestUserText(options.prompt, peekPrints) : "";
     // Recovery first: a poisoned entry means no live binding (and no parked
     // approvals) can exist, so its decision precedes the verdict peek.
     // Abandon clears the entry and the turn below runs clean; anything else
     // throws the enriched error, whose message carries the choice.
     const recovery =
       approvalResponses.length === 0
-        ? await runtime.consumeRecoveryDecision?.(
-            context.sessionID,
-            peekText,
-            context.directory,
-          )
+        ? await runtime.consumeRecoveryDecision?.(context.sessionID, peekText, context.directory)
         : null;
     if (recovery && !recovery.abandoned) {
       throw new MuseRecoveryChoiceRequiredError(recovery.text);
@@ -931,19 +734,10 @@ export function createMuseLanguageModel(
     const recoveryAbandoned = recovery?.abandoned === true;
     const peekOutcome =
       peekText !== ""
-        ? ((await runtime.consumeConversationalVerdict?.(
-            context.sessionID,
-            peekText,
-          )) ??
-          (await runtime.consumeConversationalAnswer?.(
-            context.sessionID,
-            peekText,
-          )))
+        ? ((await runtime.consumeConversationalVerdict?.(context.sessionID, peekText)) ??
+          (await runtime.consumeConversationalAnswer?.(context.sessionID, peekText)))
         : null;
-    const session = await runtime.resolveSession(
-      context,
-      peekOutcome ? { verdictConsumed: true } : undefined,
-    );
+    const session = await runtime.resolveSession(context, peekOutcome ? { verdictConsumed: true } : undefined);
     // Set by the manager when the settled verdicts matched a parked turn.
     const joining = session.joinParkedTurnId !== undefined;
     // The effort tier arrives as the resolved request variant (Ctrl+T,
@@ -955,9 +749,8 @@ export function createMuseLanguageModel(
       else await session.release?.();
       throw new MuseUnsupportedRequestError(session.contextError);
     }
-    const observedCompaction = (session.compactionFingerprints ?? []).some(
-      (candidate) =>
-        promptContainsCompactionFingerprint(options.prompt, candidate),
+    const observedCompaction = (session.compactionFingerprints ?? []).some((candidate) =>
+      promptContainsCompactionFingerprint(options.prompt, candidate),
     );
     const extracted = await extractTurnInput(
       options.prompt,
@@ -968,10 +761,7 @@ export function createMuseLanguageModel(
         transcribeAudio: runtime.transcribeAudioClip,
         stagePdfAttachment: runtime.stagePdfAttachment
           ? (bytes: Uint8Array) =>
-              runtime.stagePdfAttachment!(
-                resolveStagingRoot(session.worktree?.path, context.directory),
-                bytes,
-              )
+              runtime.stagePdfAttachment!(resolveStagingRoot(session.worktree?.path, context.directory), bytes)
           : undefined,
       },
     );
@@ -981,8 +771,7 @@ export function createMuseLanguageModel(
         session.previousTranscriptFingerprints,
         observedCompaction,
       );
-      if (notices.length > 0)
-        extracted.parts.unshift({ type: "text", text: notices.join("\n") });
+      if (notices.length > 0) extracted.parts.unshift({ type: "text", text: notices.join("\n") });
     }
     if (!extracted.ok) {
       if (joining && extracted.error.code === "no-new-user-input") {
@@ -1006,9 +795,7 @@ export function createMuseLanguageModel(
               describeApprovals(runtime, context.sessionID),
               describeUserInputQuestion(runtime, context.sessionID),
             ),
-            warnings: ignoredOptionWarnings(
-              supportedOptions.options.ignoredOptions,
-            ),
+            warnings: ignoredOptionWarnings(supportedOptions.options.ignoredOptions),
             epoch: session.streamEpoch,
             session,
             initialText: undefined,
@@ -1031,21 +818,14 @@ export function createMuseLanguageModel(
     // consumed when the text matched; the post-resolve consume below only
     // runs when the peek found nothing (e.g. media-only replies), so a
     // verdict is never consumed twice.
-    const verdictText =
-      approvalResponses.length === 0 ? userTextOf(extracted.parts) : "";
+    const verdictText = approvalResponses.length === 0 ? userTextOf(extracted.parts) : "";
     let initialText: string | undefined;
     let syntheticOnly = false;
     const outcome =
       peekOutcome ??
       (verdictText !== ""
-        ? ((await runtime.consumeConversationalVerdict?.(
-            context.sessionID,
-            verdictText,
-          )) ??
-          (await runtime.consumeConversationalAnswer?.(
-            context.sessionID,
-            verdictText,
-          )))
+        ? ((await runtime.consumeConversationalVerdict?.(context.sessionID, verdictText)) ??
+          (await runtime.consumeConversationalAnswer?.(context.sessionID, verdictText)))
         : null);
     let runMessageAsTurn = false;
     if (outcome) {
@@ -1053,13 +833,8 @@ export function createMuseLanguageModel(
       // Join only the final verdict while the parked turn is still
       // attached: it resumes the turn. Re-asks, queued items, and
       // dead turns end synthetically with the outcome text.
-      syntheticOnly =
-        !outcome.settledLast || session.joinParkedTurnId === undefined;
-      if (
-        outcome.settledLast &&
-        "runMessageAsTurn" in outcome &&
-        outcome.runMessageAsTurn === true
-      ) {
+      syntheticOnly = !outcome.settledLast || session.joinParkedTurnId === undefined;
+      if (outcome.settledLast && "runMessageAsTurn" in outcome && outcome.runMessageAsTurn === true) {
         // Second mismatch: the user is saying something else, not answering.
         // The denial is recorded; interrupt the parked turn so a reviving
         // model can't re-park, clear the join, and run the message as a
@@ -1068,8 +843,7 @@ export function createMuseLanguageModel(
         session.joinParkedTurnId = undefined;
         runMessageAsTurn = true;
         syntheticOnly = false;
-        if (parkedTurnId !== undefined)
-          await interruptParkedTurn(session, parkedTurnId);
+        if (parkedTurnId !== undefined) await interruptParkedTurn(session, parkedTurnId);
       }
     }
     if (recoveryAbandoned && recovery) {
@@ -1085,9 +859,7 @@ export function createMuseLanguageModel(
         ? syntheticVerdictExecution()
         : await runMuseTurn(
             context,
-            initialText !== undefined && !runMessageAsTurn
-              ? []
-              : extracted.parts,
+            initialText !== undefined && !runMessageAsTurn ? [] : extracted.parts,
             options,
             {
               ...runtime,
@@ -1096,8 +868,7 @@ export function createMuseLanguageModel(
             extracted.nextTranscriptFingerprints,
           );
     } catch (error) {
-      if (joining || session.joinParkedTurnId !== undefined)
-        runtime.disarmParkedJoin?.(context.sessionID);
+      if (joining || session.joinParkedTurnId !== undefined) runtime.disarmParkedJoin?.(context.sessionID);
       throw error;
     }
     return {
@@ -1129,18 +900,13 @@ export function createMuseLanguageModel(
       const requestKind = classifyCall(options);
       if (requestKind === "title" || requestKind === "compaction") {
         return {
-          stream: localMetaStream(
-            requestKind,
-            localMetaText(requestKind, options),
-          ),
+          stream: localMetaStream(requestKind, localMetaText(requestKind, options)),
         };
       }
-      if (requestKind === "unsupported-generate")
-        throw new MuseUnsupportedRequestError("generate");
+      if (requestKind === "unsupported-generate") throw new MuseUnsupportedRequestError("generate");
       const prepared = await doPrepare(options, true);
       let outputClosed = false;
-      let controllerRef:
-        ReadableStreamDefaultController<LanguageModelV3StreamPart> | undefined;
+      let controllerRef: ReadableStreamDefaultController<LanguageModelV3StreamPart> | undefined;
       const closeOutput = () => {
         if (outputClosed) return;
         outputClosed = true;
@@ -1202,24 +968,17 @@ export function createMuseLanguageModel(
                 for (const part of parts) {
                   if (outputClosed) continue;
                   if (part.type === "finish") {
-                    controller.enqueue(
-                      part as unknown as LanguageModelV3StreamPart,
-                    );
+                    controller.enqueue(part as unknown as LanguageModelV3StreamPart);
                     closeOutput();
                     continue;
                   }
-                  controller.enqueue(
-                    part as unknown as LanguageModelV3StreamPart,
-                  );
+                  controller.enqueue(part as unknown as LanguageModelV3StreamPart);
                 }
               }
               if (!outputClosed) closeOutput();
             } catch (error) {
               if (outputClosed) return;
-              const safeError =
-                error instanceof MuseBridgeError
-                  ? error
-                  : new MspTransportError();
+              const safeError = error instanceof MuseBridgeError ? error : new MspTransportError();
               controller.enqueue({
                 type: "error",
                 error: safeError,
@@ -1243,20 +1002,13 @@ export function createMuseLanguageModel(
     async doGenerate(options: LanguageModelV3CallOptions) {
       const requestKind = classifyCall(options);
       if (requestKind === "title" || requestKind === "compaction") {
-        return localMetaGenerateResult(
-          requestKind,
-          localMetaText(requestKind, options),
-        );
+        return localMetaGenerateResult(requestKind, localMetaText(requestKind, options));
       }
-      if (requestKind === "unsupported-generate")
-        throw new MuseUnsupportedRequestError("generate");
+      if (requestKind === "unsupported-generate") throw new MuseUnsupportedRequestError("generate");
       const prepared = await doPrepare(options, false);
       if (prepared.syntheticOnly) {
         return {
-          content:
-            prepared.initialText !== undefined
-              ? [{ type: "text", text: prepared.initialText }]
-              : [],
+          content: prepared.initialText !== undefined ? [{ type: "text", text: prepared.initialText }] : [],
           finishReason: { unified: "stop", raw: "conversational-verdict" },
           usage: resultUsage(undefined),
           warnings: prepared.warnings,
@@ -1279,8 +1031,7 @@ export function createMuseLanguageModel(
         const foregroundFinished = parts.some(
           (part) =>
             part.type === "finish" &&
-            (part.finishReason as { raw?: unknown } | undefined)?.raw ===
-              "foregroundCompleted",
+            (part.finishReason as { raw?: unknown } | undefined)?.raw === "foregroundCompleted",
         );
         if (foregroundFinished) {
           void (async () => {
@@ -1300,10 +1051,7 @@ export function createMuseLanguageModel(
       return {
         content:
           prepared.initialText !== undefined
-            ? [
-                { type: "text", text: prepared.initialText },
-                ...prepared.mapper.content,
-              ]
+            ? [{ type: "text", text: prepared.initialText }, ...prepared.mapper.content]
             : prepared.mapper.content,
         finishReason: prepared.mapper.finishReason ?? {
           unified: "other",

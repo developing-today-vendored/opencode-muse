@@ -9,10 +9,7 @@ import { addRequestContextHeaders } from "../../src/model/context.js";
 import { openCodeModelId } from "../../src/catalog.js";
 import type { MuseModelSelection, RequestContext } from "../../src/types.js";
 import type { MspNotification } from "../../src/msp/client.js";
-import {
-  MspCommandRejectedError,
-  MspCommandTimeoutError,
-} from "../../src/errors.js";
+import { MspCommandRejectedError, MspCommandTimeoutError } from "../../src/errors.js";
 import { fingerprintCompactionOutput } from "../../src/session/fingerprint.js";
 import { fingerprintVisibleTranscript } from "../../src/model/prompt.js";
 
@@ -29,16 +26,11 @@ const selection: MuseModelSelection = {
 };
 const selectionIndex = new Map([[modelID, selection]]);
 
-function event(
-  method: string,
-  params: Record<string, unknown>,
-): MspNotification {
+function event(method: string, params: Record<string, unknown>): MspNotification {
   return { jsonrpc: "2.0", method, params };
 }
 
-function callOptions(
-  overrides: Record<string, unknown> = {},
-): LanguageModelV3CallOptions {
+function callOptions(overrides: Record<string, unknown> = {}): LanguageModelV3CallOptions {
   const headers: Record<string, string> = {};
   addRequestContextHeaders(
     headers,
@@ -84,10 +76,7 @@ function fakeRuntime(
     failClearPendingCommand?: boolean;
     viewPage?: Record<string, unknown>;
     viewPages?: Record<string, unknown>[];
-    currentSelection?: Pick<
-      MuseModelSelection,
-      "providerId" | "modelId" | "profileId"
-    >;
+    currentSelection?: Pick<MuseModelSelection, "providerId" | "modelId" | "profileId">;
     previousTranscriptFingerprints?: string[];
     compactionFingerprints?: string[];
     contextError?: string;
@@ -108,10 +97,8 @@ function fakeRuntime(
     gateEventsAfter?: { count: number; release: Promise<void> };
   } = {},
 ) {
-  const commands: Array<{ method: string; params: Record<string, unknown> }> =
-    [];
-  const requests: Array<{ method: string; params?: Record<string, unknown> }> =
-    [];
+  const commands: Array<{ method: string; params: Record<string, unknown> }> = [];
+  const requests: Array<{ method: string; params?: Record<string, unknown> }> = [];
   const order: string[] = [];
   const commandLifecycle: string[] = [];
   const pendingCommandMethods = new Map<string, string>();
@@ -125,22 +112,14 @@ function fakeRuntime(
   let idCounter = 0;
   let pageIndex = 0;
   const host = {
-    mintCommandId: () =>
-      `018f4f17-9c2a-7c1a-a0fd-67a19db5c0${String(idCounter++).padStart(2, "0")}`,
+    mintCommandId: () => `018f4f17-9c2a-7c1a-a0fd-67a19db5c0${String(idCounter++).padStart(2, "0")}`,
     async command(method: string, params: Record<string, unknown>) {
       commands.push({ method, params });
       order.push(method);
       if (method === "turn/start") {
         options.onTurnStart?.();
-        if (options.timeoutTurnStart)
-          throw new MspCommandTimeoutError(method, 10);
-        if (options.failTurnStart)
-          throw new MspCommandRejectedError(
-            method,
-            -32030,
-            "commandRejected",
-            false,
-          );
+        if (options.timeoutTurnStart) throw new MspCommandTimeoutError(method, 10);
+        if (options.failTurnStart) throw new MspCommandRejectedError(method, -32030, "commandRejected", false);
         return {
           turnId: "turn-1",
           disposition: options.disposition ?? "started",
@@ -151,10 +130,7 @@ function fakeRuntime(
     },
     async request(method: string, params?: Record<string, unknown>) {
       requests.push({ method, params });
-      if (options.viewPages)
-        return (
-          options.viewPages[pageIndex++] ?? { events: [], nextCursor: null }
-        );
+      if (options.viewPages) return options.viewPages[pageIndex++] ?? { events: [], nextCursor: null };
       return options.viewPage ?? {};
     },
     subscribe(sessionId: string, after?: string, signal?: AbortSignal) {
@@ -165,11 +141,7 @@ function fakeRuntime(
             return {
               next: () =>
                 new Promise<IteratorResult<MspNotification>>((resolve) => {
-                  signal?.addEventListener(
-                    "abort",
-                    () => resolve({ done: true, value: undefined }),
-                    { once: true },
-                  );
+                  signal?.addEventListener("abort", () => resolve({ done: true, value: undefined }), { once: true });
                 }),
               async return() {
                 subscriptionReturns += 1;
@@ -188,20 +160,13 @@ function fakeRuntime(
             let index = 0;
             let gated = false;
             for (const notification of options.events ?? []) {
-              if (
-                !gated &&
-                options.gateEventsAfter &&
-                index >= options.gateEventsAfter.count
-              ) {
+              if (!gated && options.gateEventsAfter && index >= options.gateEventsAfter.count) {
                 gated = true;
                 await options.gateEventsAfter.release;
               }
               yield notification;
               index += 1;
-              if (
-                notification.method === "turn/foregroundCompleted" &&
-                options.backgroundWaitAfterForeground
-              ) {
+              if (notification.method === "turn/foregroundCompleted" && options.backgroundWaitAfterForeground) {
                 await options.backgroundWaitAfterForeground;
               }
             }
@@ -220,8 +185,7 @@ function fakeRuntime(
       modelId: "muse-wonder-1.0",
       profileId: "tbh",
     },
-    previousTranscriptFingerprints:
-      options.previousTranscriptFingerprints ?? [],
+    previousTranscriptFingerprints: options.previousTranscriptFingerprints ?? [],
     compactionFingerprints: options.compactionFingerprints ?? [],
     contextAllowlist: [],
     contextError: options.contextError,
@@ -244,13 +208,11 @@ function fakeRuntime(
       const method = pendingCommandMethods.get(commandId);
       if (method) commandLifecycle.push(`clear:${method}`);
       pendingCommandMethods.delete(commandId);
-      if (options.failClearPendingCommand)
-        throw new Error("registry cleanup failed");
+      if (options.failClearPendingCommand) throw new Error("registry cleanup failed");
     },
     async recordTurnCompleted() {
       commandLifecycle.push("terminal");
-      for (const method of pendingCommandMethods.values())
-        commandLifecycle.push(`clear:${method}`);
+      for (const method of pendingCommandMethods.values()) commandLifecycle.push(`clear:${method}`);
       pendingCommandMethods.clear();
     },
     async updateCursor(cursor: string) {
@@ -413,15 +375,9 @@ describe("Muse LanguageModelV3 bridge", () => {
       "text-end",
       "finish",
     ]);
-    expect(
-      parts.filter((part) => String(part.type).startsWith("tool-")),
-    ).toEqual([]);
-    expect(
-      fake.commands.filter((command) => command.method === "turn/start"),
-    ).toHaveLength(1);
-    expect(
-      fake.commands.find((command) => command.method === "turn/start")?.params,
-    ).toMatchObject({
+    expect(parts.filter((part) => String(part.type).startsWith("tool-"))).toEqual([]);
+    expect(fake.commands.filter((command) => command.method === "turn/start")).toHaveLength(1);
+    expect(fake.commands.find((command) => command.method === "turn/start")?.params).toMatchObject({
       sessionId: "ses_model_test",
       reasoningEffort: "high",
       input: [{ type: "text", text: "Return the probe answer." }],
@@ -434,9 +390,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     const result = await model.doGenerate(callOptions());
 
     expect(result.content).toEqual([{ type: "text", text: "Probe answer" }]);
-    expect(
-      fake.commands.filter((command) => command.method === "turn/start"),
-    ).toHaveLength(1);
+    expect(fake.commands.filter((command) => command.method === "turn/start")).toHaveLength(1);
     await fake.releasedPromise;
     expect(fake.released).toBe(1);
   });
@@ -461,9 +415,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     ).rejects.toThrow(/responseFormat/);
     await expect(
       model.doGenerate({
-        prompt: [
-          { role: "user", content: [{ type: "text", text: "No context" }] },
-        ],
+        prompt: [{ role: "user", content: [{ type: "text", text: "No context" }] }],
         headers: {},
       } as never),
     ).rejects.toThrow(/generate/);
@@ -510,13 +462,9 @@ describe("Muse LanguageModelV3 bridge", () => {
       ],
     } as never);
 
-    expect(title.content).toEqual([
-      { type: "text", text: "Fix the login timeout." },
-    ]);
+    expect(title.content).toEqual([{ type: "text", text: "Fix the login timeout." }]);
     expect(compaction.content[0]).toMatchObject({ type: "text" });
-    expect((compaction.content[0] as { text: string }).text).toContain(
-      "Initial request.",
-    );
+    expect((compaction.content[0] as { text: string }).text).toContain("Initial request.");
     expect(resolutions).toBe(0);
     expect(fake.commands).toEqual([]);
   });
@@ -548,8 +496,7 @@ describe("Muse LanguageModelV3 bridge", () => {
   });
 
   test("languageModel.continuesWhenTheExactCompactionSummaryWasObserved", async () => {
-    const summary =
-      "Transcript digest: this exact summary is in the current prompt.";
+    const summary = "Transcript digest: this exact summary is in the current prompt.";
     const fake = fakeRuntime({
       events: textEvents(),
       previousTranscriptFingerprints: ["a".repeat(64), "b".repeat(64)],
@@ -569,19 +516,16 @@ describe("Muse LanguageModelV3 bridge", () => {
     );
 
     expect(result.content).toEqual([{ type: "text", text: "Probe answer" }]);
-    expect(
-      fake.commands.find((command) => command.method === "turn/start")?.params
-        .input,
-    ).toEqual([{ type: "text", text: "Continue with this request." }]);
+    expect(fake.commands.find((command) => command.method === "turn/start")?.params.input).toEqual([
+      { type: "text", text: "Continue with this request." },
+    ]);
     await fake.releasedPromise;
   });
 
   test("languageModel.doesNotRebaseOnAnUnobservedCompactionCandidate", async () => {
     const fake = fakeRuntime({
       previousTranscriptFingerprints: ["a".repeat(64), "b".repeat(64)],
-      compactionFingerprints: [
-        fingerprintCompactionOutput("summary expected but not persisted"),
-      ],
+      compactionFingerprints: [fingerprintCompactionOutput("summary expected but not persisted")],
     });
     const model = createMuseLanguageModel(fake.runtime, modelID);
 
@@ -598,9 +542,7 @@ describe("Muse LanguageModelV3 bridge", () => {
         }),
       ),
     ).rejects.toThrow(/fresh Muse session/i);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.explainsThatTranscriptDivergenceRequiresFreshSessionRecovery", async () => {
@@ -614,9 +556,7 @@ describe("Muse LanguageModelV3 bridge", () => {
           prompt: [
             {
               role: "user",
-              content: [
-                { type: "text", text: "same count, edited earlier turn" },
-              ],
+              content: [{ type: "text", text: "same count, edited earlier turn" }],
             },
             {
               role: "assistant",
@@ -633,9 +573,7 @@ describe("Muse LanguageModelV3 bridge", () => {
 
     expect(error?.name).toBe("MuseTranscriptDivergedError");
     expect(error?.message).toMatch(/fresh Muse session/i);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.failsClosedWhenCustomAgentInstructionsCannotBeRepresented", async () => {
@@ -644,12 +582,8 @@ describe("Muse LanguageModelV3 bridge", () => {
     });
     const model = createMuseLanguageModel(fake.runtime, modelID);
 
-    await expect(model.doGenerate(callOptions())).rejects.toThrow(
-      /agent-instructions-unrepresentable/,
-    );
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    await expect(model.doGenerate(callOptions())).rejects.toThrow(/agent-instructions-unrepresentable/);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
     expect(fake.released).toBe(1);
   });
 
@@ -711,9 +645,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doGenerate(callOptions());
 
-    expect(result.content).toEqual([
-      { type: "text", text: "Recovered answer" },
-    ]);
+    expect(result.content).toEqual([{ type: "text", text: "Recovered answer" }]);
     expect(fake.requests).toEqual([
       {
         method: "view/page",
@@ -928,10 +860,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     const result = await model.doGenerate(callOptions());
 
     expect(result.content).toEqual([{ type: "text", text: "Paged answer" }]);
-    expect(fake.requests.map((request) => request.params?.cursor)).toEqual([
-      "cursor-2",
-      "cursor-3",
-    ]);
+    expect(fake.requests.map((request) => request.params?.cursor)).toEqual(["cursor-2", "cursor-3"]);
   });
 
   test("languageModel.continuesAfterOnlyAnObservedCompactionCandidate", async () => {
@@ -955,10 +884,9 @@ describe("Muse LanguageModelV3 bridge", () => {
     );
 
     expect(result.content).toEqual([{ type: "text", text: "Probe answer" }]);
-    expect(
-      fake.commands.find((command) => command.method === "turn/start")?.params
-        .input,
-    ).toEqual([{ type: "text", text: "Continue with this request." }]);
+    expect(fake.commands.find((command) => command.method === "turn/start")?.params.input).toEqual([
+      { type: "text", text: "Continue with this request." },
+    ]);
     await fake.releasedPromise;
   });
 
@@ -982,9 +910,7 @@ describe("Muse LanguageModelV3 bridge", () => {
         }),
       ),
     ).rejects.toThrow(/fresh Muse session/i);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.turnStartRejectionClosesThePrestartedViewSubscription", async () => {
@@ -1028,9 +954,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     );
 
     expect(error?.message).toBe("registry write failed");
-    expect(
-      fake.commands.some((command) => command.method === "turn/interrupt"),
-    ).toBe(true);
+    expect(fake.commands.some((command) => command.method === "turn/interrupt")).toBe(true);
     await fake.releasedPromise;
     expect(fake.released).toBe(1);
   });
@@ -1044,9 +968,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     const result = await model.doGenerate(callOptions());
 
     expect(result.content).toEqual([{ type: "text", text: "Probe answer" }]);
-    expect(
-      fake.commands.filter((command) => command.method === "turn/start"),
-    ).toHaveLength(1);
+    expect(fake.commands.filter((command) => command.method === "turn/start")).toHaveLength(1);
     await fake.releasedPromise;
   });
 
@@ -1072,9 +994,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     });
 
     await expect(model.doGenerate(options)).rejects.toThrow(/generate/);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.changesModelProfileBeforeTurnButDoesNotChangeStandingEffort", async () => {
@@ -1089,22 +1009,13 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     await model.doGenerate(callOptions());
 
-    expect(fake.order.indexOf("session/setModel")).toBeLessThan(
-      fake.order.indexOf("turn/start"),
-    );
-    expect(
-      fake.commands.find((command) => command.method === "session/setModel")
-        ?.params.model,
-    ).toEqual({
+    expect(fake.order.indexOf("session/setModel")).toBeLessThan(fake.order.indexOf("turn/start"));
+    expect(fake.commands.find((command) => command.method === "session/setModel")?.params.model).toEqual({
       providerId: "meta",
       profileId: "tbh",
       modelId: "muse-wonder-1.0",
     });
-    expect(
-      fake.commands.some(
-        (command) => command.method === "session/setReasoningEffort",
-      ),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "session/setReasoningEffort")).toBe(false);
   });
 
   test("languageModel.uploadsVideoChunksWithUniqueIdsAndUsesTheSharedReceipt", async () => {
@@ -1126,29 +1037,15 @@ describe("Muse LanguageModelV3 bridge", () => {
         },
       ],
     } as never);
-    const uploads = fake.commands.filter(
-      (command) => command.method === "media/upload",
-    );
-    const turn = fake.commands.find(
-      (command) => command.method === "turn/start",
-    )!;
+    const uploads = fake.commands.filter((command) => command.method === "media/upload");
+    const turn = fake.commands.find((command) => command.method === "turn/start")!;
     const input = turn.params.input as Array<Record<string, unknown>>;
 
-    expect(uploads.map((upload) => upload.params.chunkIndex)).toEqual([
-      0, 1, 2,
-    ]);
-    expect(uploads.map((upload) => upload.params.chunkCount)).toEqual([
-      3, 3, 3,
-    ]);
-    expect(new Set(uploads.map((upload) => upload.params.commandId)).size).toBe(
-      3,
-    );
-    expect(
-      new Set(uploads.map((upload) => upload.params.uploadId).values()).size,
-    ).toBe(1);
-    expect(input.find((part) => part.type === "video")?.uploadId).toBe(
-      uploads[0]?.params.uploadId,
-    );
+    expect(uploads.map((upload) => upload.params.chunkIndex)).toEqual([0, 1, 2]);
+    expect(uploads.map((upload) => upload.params.chunkCount)).toEqual([3, 3, 3]);
+    expect(new Set(uploads.map((upload) => upload.params.commandId)).size).toBe(3);
+    expect(new Set(uploads.map((upload) => upload.params.uploadId).values()).size).toBe(1);
+    expect(input.find((part) => part.type === "video")?.uploadId).toBe(uploads[0]?.params.uploadId);
   });
 
   test("languageModel.reasonsFromCompletedItemsWhenMuseDoesNotSendDeltas", async () => {
@@ -1266,11 +1163,7 @@ describe("Muse LanguageModelV3 bridge", () => {
       parts.push(next.value as unknown as Record<string, unknown>);
     }
 
-    expect(parts.map((part) => part.type)).toEqual([
-      "stream-start",
-      "error",
-      "finish",
-    ]);
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "error", "finish"]);
     expect(JSON.stringify(parts)).not.toContain("private provider detail");
     expect(parts.at(-1)?.finishReason).toMatchObject({
       unified: "error",
@@ -1320,11 +1213,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     const result = await Promise.race([
       model.doGenerate(callOptions()),
       new Promise<never>((_resolve, reject) =>
-        setTimeout(
-          () =>
-            reject(new Error("doGenerate waited for background completion")),
-          30,
-        ),
+        setTimeout(() => reject(new Error("doGenerate waited for background completion")), 30),
       ),
     ]);
 
@@ -1353,19 +1242,13 @@ describe("Muse LanguageModelV3 bridge", () => {
     const controller = new AbortController();
     const model = createMuseLanguageModel(fake.runtime, modelID);
 
-    const error = await model
-      .doGenerate(callOptions({ abortSignal: controller.signal }))
-      .then(
-        () => undefined,
-        (reason: unknown) => reason as Error,
-      );
+    const error = await model.doGenerate(callOptions({ abortSignal: controller.signal })).then(
+      () => undefined,
+      (reason: unknown) => reason as Error,
+    );
     expect(error?.name).toBe("MuseTurnUnqueuedError");
-    expect(
-      fake.commands.some((command) => command.method === "turn/unqueue"),
-    ).toBe(true);
-    expect(
-      fake.commands.some((command) => command.method === "turn/interrupt"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/unqueue")).toBe(true);
+    expect(fake.commands.some((command) => command.method === "turn/interrupt")).toBe(false);
   });
 
   test("languageModel.abortInterruptsRunningTurn", async () => {
@@ -1384,12 +1267,8 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
 
     await model.doGenerate(callOptions({ abortSignal: controller.signal }));
-    expect(
-      fake.commands.some((command) => command.method === "turn/interrupt"),
-    ).toBe(true);
-    expect(
-      fake.commands.some((command) => command.method === "turn/unqueue"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/interrupt")).toBe(true);
+    expect(fake.commands.some((command) => command.method === "turn/unqueue")).toBe(false);
   });
 
   const approvalResponsePrompt = () => [
@@ -1443,9 +1322,7 @@ describe("Muse LanguageModelV3 bridge", () => {
       joinParkedTurnId: "turn-parked",
     });
     const model = createMuseLanguageModel(fake.runtime, modelID);
-    const result = await model.doStream(
-      callOptions({ prompt: approvalResponsePrompt() }),
-    );
+    const result = await model.doStream(callOptions({ prompt: approvalResponsePrompt() }));
     const reader = result.stream.getReader();
     const parts: Array<Record<string, unknown>> = [];
     while (true) {
@@ -1460,16 +1337,8 @@ describe("Muse LanguageModelV3 bridge", () => {
         responses: [{ approvalId: "approval-1", approved: true }],
       },
     ]);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
-    expect(parts.map((part) => part.type)).toEqual([
-      "stream-start",
-      "text-start",
-      "text-delta",
-      "text-end",
-      "finish",
-    ]);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "text-start", "text-delta", "text-end", "finish"]);
     await fake.releasedPromise;
     expect(fake.released).toBe(1);
   });
@@ -1478,12 +1347,10 @@ describe("Muse LanguageModelV3 bridge", () => {
     const fake = fakeRuntime({ hasParkedApprovals: true });
     const model = createMuseLanguageModel(fake.runtime, modelID);
 
-    await expect(
-      model.doStream(callOptions({ prompt: approvalResponsePrompt() })),
-    ).rejects.toThrow(/approval-response/);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    await expect(model.doStream(callOptions({ prompt: approvalResponsePrompt() }))).rejects.toThrow(
+      /approval-response/,
+    );
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.doGenerateRefusesApprovalResponsesWhileAnApprovalIsParked", async () => {
@@ -1493,13 +1360,11 @@ describe("Muse LanguageModelV3 bridge", () => {
     });
     const model = createMuseLanguageModel(fake.runtime, modelID);
 
-    await expect(
-      model.doGenerate(callOptions({ prompt: approvalResponsePrompt() })),
-    ).rejects.toThrow(/approval-response/);
+    await expect(model.doGenerate(callOptions({ prompt: approvalResponsePrompt() }))).rejects.toThrow(
+      /approval-response/,
+    );
     expect(fake.settledResponses).toEqual([]);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.doGenerateSettlesStaleResponsesAndStartsAFreshTurn", async () => {
@@ -1509,9 +1374,7 @@ describe("Muse LanguageModelV3 bridge", () => {
       hasParkedApprovals: false,
     });
     const model = createMuseLanguageModel(fake.runtime, modelID);
-    const result = await model.doGenerate(
-      callOptions({ prompt: approvalResponsePrompt() }),
-    );
+    const result = await model.doGenerate(callOptions({ prompt: approvalResponsePrompt() }));
 
     expect(fake.settledResponses).toEqual([
       {
@@ -1519,9 +1382,7 @@ describe("Muse LanguageModelV3 bridge", () => {
         responses: [{ approvalId: "approval-1", approved: true }],
       },
     ]);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(true);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(true);
     expect(result.content).toEqual([{ type: "text", text: "Probe answer" }]);
   });
 
@@ -1567,13 +1428,7 @@ describe("Muse LanguageModelV3 bridge", () => {
       if (parts.some((part) => part.type === "finish")) break;
     }
 
-    expect(parts.map((part) => part.type)).toEqual([
-      "stream-start",
-      "text-start",
-      "text-delta",
-      "text-end",
-      "finish",
-    ]);
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "text-start", "text-delta", "text-end", "finish"]);
     fake.session.streamEpoch = 8;
     fake.session.handoffLeaseToJoiner = true;
     releaseGate();
@@ -1582,9 +1437,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     }
 
     expect(fake.released).toBe(0);
-    expect(
-      fake.commands.some((command) => command.method === "turn/interrupt"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/interrupt")).toBe(false);
   });
 
   test("languageModel.cancelAfterHandoffDoesNotInterruptTheJoinedTurn", async () => {
@@ -1593,8 +1446,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     const result = await model.doStream(callOptions());
     for (
       let attempt = 0;
-      attempt < 50 &&
-      !fake.commands.some((command) => command.method === "turn/start");
+      attempt < 50 && !fake.commands.some((command) => command.method === "turn/start");
       attempt += 1
     ) {
       await new Promise((resolve) => setTimeout(resolve, 1));
@@ -1603,9 +1455,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     fake.session.handoffLeaseToJoiner = true;
     await result.stream.getReader().cancel();
 
-    expect(
-      fake.commands.some((command) => command.method === "turn/interrupt"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/interrupt")).toBe(false);
     expect(fake.released).toBe(0);
   });
 
@@ -1653,9 +1503,7 @@ describe("Muse LanguageModelV3 bridge", () => {
 
     expect(error?.name).toBe("MuseTranscriptDivergedError");
     expect(disarmed).toBe(1);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   function headersForVariant(variant?: string) {
@@ -1666,9 +1514,7 @@ describe("Muse LanguageModelV3 bridge", () => {
         sessionID: "ses_model_test",
         kind: "primary",
         model:
-          variant === undefined
-            ? { id: modelID, providerID: "muse" }
-            : { id: modelID, providerID: "muse", variant },
+          variant === undefined ? { id: modelID, providerID: "muse" } : { id: modelID, providerID: "muse", variant },
         headers,
       },
       "/workspace/model-test",
@@ -1686,9 +1532,7 @@ describe("Muse LanguageModelV3 bridge", () => {
       }),
     );
 
-    const start = fake.commands.find(
-      (command) => command.method === "turn/start",
-    );
+    const start = fake.commands.find((command) => command.method === "turn/start");
     expect(start?.params).toMatchObject({ reasoningEffort: "high" });
   });
 
@@ -1703,25 +1547,12 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions());
     const parts: Array<Record<string, unknown>> = [];
-    for await (const part of result.stream)
-      parts.push(part as unknown as Record<string, unknown>);
+    for await (const part of result.stream) parts.push(part as unknown as Record<string, unknown>);
 
-    expect(fake.consumedVerdicts).toEqual([
-      { sessionID: "ses_model_test", text: "Return the probe answer." },
-    ]);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
-    expect(parts.map((part) => part.type)).toEqual([
-      "stream-start",
-      "text-start",
-      "text-delta",
-      "text-end",
-      "finish",
-    ]);
-    expect((parts[2] as { delta: string }).delta).toContain(
-      "I didn't understand",
-    );
+    expect(fake.consumedVerdicts).toEqual([{ sessionID: "ses_model_test", text: "Return the probe answer." }]);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "text-start", "text-delta", "text-end", "finish"]);
+    expect((parts[2] as { delta: string }).delta).toContain("I didn't understand");
   });
 
   test("languageModel.decidedVerdictJoinsTheParkedTurnWithoutForwardingText", async () => {
@@ -1736,18 +1567,11 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions());
     const parts: Array<Record<string, unknown>> = [];
-    for await (const part of result.stream)
-      parts.push(part as unknown as Record<string, unknown>);
+    for await (const part of result.stream) parts.push(part as unknown as Record<string, unknown>);
 
-    expect(fake.consumedVerdicts).toEqual([
-      { sessionID: "ses_model_test", text: "Return the probe answer." },
-    ]);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
-    const deltas = parts
-      .filter((part) => part.type === "text-delta")
-      .map((part) => (part as { delta: string }).delta);
+    expect(fake.consumedVerdicts).toEqual([{ sessionID: "ses_model_test", text: "Return the probe answer." }]);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
+    const deltas = parts.filter((part) => part.type === "text-delta").map((part) => (part as { delta: string }).delta);
     expect(deltas[0]).toContain("Recorded: Allow once");
     expect(deltas.join("")).toContain("Probe answer");
     expect(deltas.join("")).not.toContain("Return the probe answer.");
@@ -1781,9 +1605,7 @@ describe("Muse LanguageModelV3 bridge", () => {
 
     expect(calls).toEqual(["consume", "resolve"]);
     expect(fake.consumedVerdicts).toHaveLength(1);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.verdictUsesOnlyTheLatestUserMessage", async () => {
@@ -1799,27 +1621,19 @@ describe("Muse LanguageModelV3 bridge", () => {
       content: [{ type: "text", text }],
     });
     const previous = [userMessage("Fetch https://example.com")];
-    const prompt = [
-      ...previous,
-      userMessage("yes"),
-      assistantMessage("Fetching now."),
-      userMessage("B"),
-    ];
+    const prompt = [...previous, userMessage("yes"), assistantMessage("Fetching now."), userMessage("B")];
     const fake = fakeRuntime({
       events: textEvents(),
       conversationalVerdict: { text: "Recorded.", settledLast: true },
     });
-    fake.runtime.previousTranscriptFingerprints = () =>
-      fingerprintVisibleTranscript(previous as never);
+    fake.runtime.previousTranscriptFingerprints = () => fingerprintVisibleTranscript(previous as never);
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions({ prompt }));
     for await (const _part of result.stream) {
       /* drain */
     }
 
-    expect(fake.consumedVerdicts).toEqual([
-      { sessionID: "ses_model_test", text: "B" },
-    ]);
+    expect(fake.consumedVerdicts).toEqual([{ sessionID: "ses_model_test", text: "B" }]);
   });
 
   test("languageModel.syntheticFinishCarriesNestedV3Usage", async () => {
@@ -1833,8 +1647,7 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions());
     const parts: Array<Record<string, unknown>> = [];
-    for await (const part of result.stream)
-      parts.push(part as unknown as Record<string, unknown>);
+    for await (const part of result.stream) parts.push(part as unknown as Record<string, unknown>);
 
     const finish = parts.find((part) => part.type === "finish");
     expect(finish).toMatchObject({
@@ -1887,22 +1700,11 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions());
     const parts: Array<Record<string, unknown>> = [];
-    for await (const part of result.stream)
-      parts.push(part as unknown as Record<string, unknown>);
+    for await (const part of result.stream) parts.push(part as unknown as Record<string, unknown>);
 
-    expect(parts.map((part) => part.type)).toEqual([
-      "stream-start",
-      "text-start",
-      "text-delta",
-      "text-end",
-      "finish",
-    ]);
-    expect((parts[2] as { delta: string }).delta).toContain(
-      "Abandoned the stuck turn",
-    );
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "text-start", "text-delta", "text-end", "finish"]);
+    expect((parts[2] as { delta: string }).delta).toContain("Abandoned the stuck turn");
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
   });
 
   test("languageModel.secondMismatchDenyInterruptsAndRunsTheMessage", async () => {
@@ -1918,28 +1720,21 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions());
     const parts: Array<Record<string, unknown>> = [];
-    for await (const part of result.stream)
-      parts.push(part as unknown as Record<string, unknown>);
+    for await (const part of result.stream) parts.push(part as unknown as Record<string, unknown>);
 
     // Fresh turn (not a join), parked turn interrupted, denial shown first.
-    const starts = fake.commands.filter(
-      (command) => command.method === "turn/start",
-    );
+    const starts = fake.commands.filter((command) => command.method === "turn/start");
     expect(starts).toHaveLength(1);
     expect(starts[0]!.params).toMatchObject({
       input: [{ type: "text", text: "Return the probe answer." }],
     });
-    const interrupts = fake.commands.filter(
-      (command) => command.method === "turn/interrupt",
-    );
+    const interrupts = fake.commands.filter((command) => command.method === "turn/interrupt");
     expect(interrupts).toHaveLength(1);
     expect(interrupts[0]!.params).toMatchObject({
       turnId: "turn-parked",
       retract: true,
     });
-    const deltas = parts
-      .filter((part) => part.type === "text-delta")
-      .map((part) => part.delta as string);
+    const deltas = parts.filter((part) => part.type === "text-delta").map((part) => part.delta as string);
     expect(deltas.some((delta) => delta.includes("Denied network"))).toBe(true);
   });
 
@@ -1956,14 +1751,11 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions());
     const parts: Array<Record<string, unknown>> = [];
-    for await (const part of result.stream)
-      parts.push(part as unknown as Record<string, unknown>);
+    for await (const part of result.stream) parts.push(part as unknown as Record<string, unknown>);
 
     expect(fake.consumedVerdicts).toHaveLength(1);
     expect(fake.consumedAnswers).toEqual([]);
-    const deltas = parts
-      .filter((part) => part.type === "text-delta")
-      .map((part) => (part as { delta: string }).delta);
+    const deltas = parts.filter((part) => part.type === "text-delta").map((part) => (part as { delta: string }).delta);
     expect(deltas[0]).toContain("Recorded: Allow once.");
   });
 
@@ -1979,22 +1771,11 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doStream(callOptions());
     const parts: Array<Record<string, unknown>> = [];
-    for await (const part of result.stream)
-      parts.push(part as unknown as Record<string, unknown>);
+    for await (const part of result.stream) parts.push(part as unknown as Record<string, unknown>);
 
-    expect(fake.consumedAnswers).toEqual([
-      { sessionID: "ses_model_test", text: "Return the probe answer." },
-    ]);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
-    expect(parts.map((part) => part.type)).toEqual([
-      "stream-start",
-      "text-start",
-      "text-delta",
-      "text-end",
-      "finish",
-    ]);
+    expect(fake.consumedAnswers).toEqual([{ sessionID: "ses_model_test", text: "Return the probe answer." }]);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
+    expect(parts.map((part) => part.type)).toEqual(["stream-start", "text-start", "text-delta", "text-end", "finish"]);
     expect((parts[2] as { delta: string }).delta).toContain("Which color?");
   });
 
@@ -2008,15 +1789,9 @@ describe("Muse LanguageModelV3 bridge", () => {
     const model = createMuseLanguageModel(fake.runtime, modelID);
     const result = await model.doGenerate(callOptions());
 
-    expect(fake.consumedVerdicts).toEqual([
-      { sessionID: "ses_model_test", text: "Return the probe answer." },
-    ]);
-    expect(
-      fake.commands.some((command) => command.method === "turn/start"),
-    ).toBe(false);
-    expect(result.content).toEqual([
-      { type: "text", text: "Denied shell — re-prompt to try again." },
-    ]);
+    expect(fake.consumedVerdicts).toEqual([{ sessionID: "ses_model_test", text: "Return the probe answer." }]);
+    expect(fake.commands.some((command) => command.method === "turn/start")).toBe(false);
+    expect(result.content).toEqual([{ type: "text", text: "Denied shell — re-prompt to try again." }]);
   });
 
   test("languageModel.cancelWhileParkedDeniesThePendingApproval", async () => {
@@ -2032,8 +1807,6 @@ describe("Muse LanguageModelV3 bridge", () => {
     await result.stream.getReader().cancel();
 
     expect(denied).toBe(1);
-    expect(
-      fake.commands.some((command) => command.method === "turn/interrupt"),
-    ).toBe(true);
+    expect(fake.commands.some((command) => command.method === "turn/interrupt")).toBe(true);
   });
 });

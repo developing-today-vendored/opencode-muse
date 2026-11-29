@@ -2,57 +2,28 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
-import {
-  createUuidV7Mint,
-  spawnMspConnection,
-  type Connection,
-} from "@muse-code/sdk";
+import { createUuidV7Mint, spawnMspConnection, type Connection } from "@muse-code/sdk";
 
 type ProbeEvent = { method: string; params: Record<string, unknown> };
 
-const workspaceRoot =
-  process.env.MUSE_PROBE_WORKSPACE ??
-  mkdtempSync("/tmp/opencode/muse-media-workspace-");
+const workspaceRoot = process.env.MUSE_PROBE_WORKSPACE ?? mkdtempSync("/tmp/opencode/muse-media-workspace-");
 const provider = "meta";
 const modelId = process.env.MUSE_PROBE_MODEL;
 const emit = (value: unknown) => console.log(JSON.stringify(value));
-const hash = (value: string) =>
-  createHash("sha256").update(value).digest("hex").slice(0, 16);
+const hash = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 16);
 
 mkdirSync(workspaceRoot, { recursive: true });
 if (process.env.MUSE_PROBE_WORKSPACE === undefined) {
   execFileSync("git", ["init", "--quiet", "-b", "main", workspaceRoot]);
-  execFileSync("git", [
-    "-C",
-    workspaceRoot,
-    "config",
-    "user.name",
-    "Muse Probe",
-  ]);
-  execFileSync("git", [
-    "-C",
-    workspaceRoot,
-    "config",
-    "user.email",
-    "muse-probe@example.invalid",
-  ]);
-  execFileSync("git", [
-    "-C",
-    workspaceRoot,
-    "commit",
-    "--quiet",
-    "--allow-empty",
-    "-m",
-    "probe workspace",
-  ]);
+  execFileSync("git", ["-C", workspaceRoot, "config", "user.name", "Muse Probe"]);
+  execFileSync("git", ["-C", workspaceRoot, "config", "user.email", "muse-probe@example.invalid"]);
+  execFileSync("git", ["-C", workspaceRoot, "commit", "--quiet", "--allow-empty", "-m", "probe workspace"]);
 }
 
 const fixtureDir = mkdtempSync("/tmp/opencode/muse-media-fixture-");
 const imagePath = join(fixtureDir, "red.png");
 const videoPath = join(fixtureDir, "red.mp4");
-let spawned:
-  | Awaited<ReturnType<ReturnType<typeof spawnMspConnection>["initialize"]>>
-  | undefined;
+let spawned: Awaited<ReturnType<ReturnType<typeof spawnMspConnection>["initialize"]>> | undefined;
 let stage = "fixture-generation";
 
 function makeFixture(command: string, args: string[]): void {
@@ -60,8 +31,7 @@ function makeFixture(command: string, args: string[]): void {
     encoding: "utf8",
     stdio: "ignore",
   });
-  if (result.error || result.status !== 0)
-    throw new Error("fixture generation failed");
+  if (result.error || result.status !== 0) throw new Error("fixture generation failed");
 }
 
 function collectNotifications(connection: Connection) {
@@ -80,8 +50,7 @@ function collectNotifications(connection: Connection) {
     };
     events.push(event);
     for (const waiter of [...waiters]) {
-      if (events.length - 1 < waiter.afterIndex || !waiter.predicate(event))
-        continue;
+      if (events.length - 1 < waiter.afterIndex || !waiter.predicate(event)) continue;
       clearTimeout(waiter.timer);
       waiters.splice(waiters.indexOf(waiter), 1);
       waiter.resolve(event);
@@ -90,11 +59,7 @@ function collectNotifications(connection: Connection) {
 
   return {
     events,
-    waitFor(
-      predicate: (event: ProbeEvent) => boolean,
-      afterIndex: number,
-      timeoutMs = 120_000,
-    ): Promise<ProbeEvent> {
+    waitFor(predicate: (event: ProbeEvent) => boolean, afterIndex: number, timeoutMs = 120_000): Promise<ProbeEvent> {
       const existing = events.slice(afterIndex).find(predicate);
       if (existing) return Promise.resolve(existing);
       return new Promise((resolve, reject) => {
@@ -114,11 +79,7 @@ function collectNotifications(connection: Connection) {
   };
 }
 
-function ownsTurn(
-  event: ProbeEvent,
-  sessionId: string,
-  turnId: string,
-): boolean {
+function ownsTurn(event: ProbeEvent, sessionId: string, turnId: string): boolean {
   if (event.params.sessionId !== sessionId) return false;
   if (event.params.turnId === turnId) return true;
   const item = event.params.item as { turnId?: string | null } | undefined;
@@ -126,25 +87,15 @@ function ownsTurn(
 }
 
 function summarizeEvent(event: ProbeEvent) {
-  const item = event.params.item as
-    { kind?: string; status?: string; turnId?: string | null } | undefined;
-  const eventTurnId =
-    typeof event.params.turnId === "string"
-      ? event.params.turnId
-      : item?.turnId;
+  const item = event.params.item as { kind?: string; status?: string; turnId?: string | null } | undefined;
+  const eventTurnId = typeof event.params.turnId === "string" ? event.params.turnId : item?.turnId;
   const usage = event.params.usage as Record<string, unknown> | undefined;
   return {
     method: event.method,
     turnIdHash: typeof eventTurnId === "string" ? hash(eventTurnId) : null,
     itemKind: item?.kind ?? null,
     itemStatus: item?.status ?? null,
-    usage: usage
-      ? Object.fromEntries(
-          Object.entries(usage).filter(
-            ([, count]) => typeof count === "number",
-          ),
-        )
-      : null,
+    usage: usage ? Object.fromEntries(Object.entries(usage).filter(([, count]) => typeof count === "number")) : null,
   };
 }
 
@@ -243,22 +194,14 @@ try {
   stage = "wait-turn-completed";
   const terminal = await notifications.waitFor(
     (event) =>
-      event.method === "turn/completed" &&
-      event.params.sessionId === sessionId &&
-      event.params.turnId === turnId,
+      event.method === "turn/completed" && event.params.sessionId === sessionId && event.params.turnId === turnId,
     turnStartIndex,
   );
-  const turnEvents = notifications.events
-    .filter((event) => ownsTurn(event, sessionId, turnId))
-    .map(summarizeEvent);
+  const turnEvents = notifications.events.filter((event) => ownsTurn(event, sessionId, turnId)).map(summarizeEvent);
   const completed = terminal.params;
   const terminalUsage = completed.usage as Record<string, unknown> | undefined;
   const sessionUsage = notifications.events
-    .filter(
-      (event) =>
-        event.method === "session/tokenUsage" &&
-        event.params.sessionId === sessionId,
-    )
+    .filter((event) => event.method === "session/tokenUsage" && event.params.sessionId === sessionId)
     .map(summarizeEvent);
 
   emit({
@@ -285,11 +228,7 @@ try {
       method: terminal.method,
       kind: completed.terminal ?? null,
       usage: terminalUsage
-        ? Object.fromEntries(
-            Object.entries(terminalUsage).filter(
-              ([, count]) => typeof count === "number",
-            ),
-          )
+        ? Object.fromEntries(Object.entries(terminalUsage).filter(([, count]) => typeof count === "number"))
         : null,
     },
     sessionUsage,
@@ -319,10 +258,7 @@ try {
 } finally {
   if (spawned !== undefined) await spawned.close();
   rmSync(fixtureDir, { recursive: true, force: true });
-  if (
-    process.env.MUSE_PROBE_KEEP_WORKSPACE !== "1" &&
-    process.env.MUSE_PROBE_WORKSPACE === undefined
-  ) {
+  if (process.env.MUSE_PROBE_KEEP_WORKSPACE !== "1" && process.env.MUSE_PROBE_WORKSPACE === undefined) {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 }

@@ -8,9 +8,7 @@ import {
   type MuseCatalogSnapshot,
 } from "../../src/catalog.js";
 
-function catalog(
-  overrides: Partial<MuseCatalogSnapshot> = {},
-): MuseCatalogSnapshot {
+function catalog(overrides: Partial<MuseCatalogSnapshot> = {}): MuseCatalogSnapshot {
   return {
     providerId: "meta",
     profileId: "tbh",
@@ -43,9 +41,7 @@ function catalog(
         isDefault: false,
         defaultReasoningEffort: "high",
         variants: ["minimal", "low", "medium", "high", "xhigh"],
-        reasoningEffortVariants: [
-          { tier: "xhigh", description: "Deep reasoning" },
-        ],
+        reasoningEffortVariants: [{ tier: "xhigh", description: "Deep reasoning" }],
         cost: null,
       },
     ],
@@ -128,10 +124,7 @@ describe("Muse model catalog", () => {
   test("catalog.keepsTheDisplayLabelFreeOfEffortSuffixes", () => {
     const models = buildOpenCodeCatalog(catalog());
 
-    expect(models.map((model) => model.name)).toEqual([
-      "Muse Wonder 1.0",
-      "Muse Spark 1.2",
-    ]);
+    expect(models.map((model) => model.name)).toEqual(["Muse Wonder 1.0", "Muse Spark 1.2"]);
   });
 
   test("catalog.missingLimitsDisableTheModelInsteadOfInventingLimits", () => {
@@ -160,10 +153,7 @@ describe("Muse model catalog", () => {
   });
 
   test("catalog.emptyOrFakeCatalogRetainsAnExplainedNonRunnableFallback", () => {
-    for (const museCatalog of [
-      catalog({ models: [] }),
-      catalog({ source: "fakeCatalog", models: [] }),
-    ]) {
+    for (const museCatalog of [catalog({ models: [] }), catalog({ source: "fakeCatalog", models: [] })]) {
       const models = buildOpenCodeCatalog(museCatalog);
       expect(models).toEqual(fallbackCatalog);
       expect(models.every((model) => model.enabled === false)).toBe(true);
@@ -236,8 +226,6 @@ describe("Muse model catalog", () => {
 
     expect(refreshed).toBe(false);
     expect(cache.models).toBe(previous);
-    expect(cache.models.some((model) => model.modelID === "new-model")).toBe(
-      false,
-    );
+    expect(cache.models.some((model) => model.modelID === "new-model")).toBe(false);
   });
 });

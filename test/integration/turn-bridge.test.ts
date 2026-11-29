@@ -1,9 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  Connection,
-  EXPECTED_SCHEMA_FINGERPRINT,
-  type MspHandshake,
-} from "@muse-code/sdk";
+import { Connection, EXPECTED_SCHEMA_FINGERPRINT, type MspHandshake } from "@muse-code/sdk";
 import { MspHost } from "../../src/msp/host.js";
 import { createMuseLanguageModel } from "../../src/model/language-model.js";
 import { addRequestContextHeaders } from "../../src/model/context.js";
@@ -36,9 +32,7 @@ function makeContext() {
     "/tmp/opencode/fake-bridge",
   );
   return {
-    prompt: [
-      { role: "user", content: [{ type: "text", text: "Bridge test input." }] },
-    ],
+    prompt: [{ role: "user", content: [{ type: "text", text: "Bridge test input." }] }],
     headers,
     tools: [
       {
@@ -56,8 +50,7 @@ describe("fake MSP ↔ LanguageModelV3 bridge integration", () => {
     const sessionId = "ses_fake_bridge";
     const turnId = "turn_fake_bridge";
     const transport = new FakeMspTransport((request) => {
-      if (request.method === "initialize")
-        return { schema: { fingerprint: EXPECTED_SCHEMA_FINGERPRINT } };
+      if (request.method === "initialize") return { schema: { fingerprint: EXPECTED_SCHEMA_FINGERPRINT } };
       if (request.method === "session/start") {
         return { session: { sessionId }, viewCursor: "cursor-start" };
       }
@@ -170,10 +163,7 @@ describe("fake MSP ↔ LanguageModelV3 bridge integration", () => {
         await connection.close();
       },
     };
-    const host = await MspHost.start(
-      { cwd: "/tmp/opencode/fake-bridge" },
-      { createHandshake: () => fakeHandshake },
-    );
+    const host = await MspHost.start({ cwd: "/tmp/opencode/fake-bridge" }, { createHandshake: () => fakeHandshake });
     let released = false;
     let markReleased!: () => void;
     const releasedPromise = new Promise<void>((resolve) => {
@@ -220,17 +210,9 @@ describe("fake MSP ↔ LanguageModelV3 bridge integration", () => {
       },
       outputTokens: { total: 2, text: undefined, reasoning: 0 },
     });
-    expect(
-      transport.requests.filter((request) => request.method === "turn/start"),
-    ).toHaveLength(1);
-    expect(
-      transport.requests.some((request) => request.method === "view/subscribe"),
-    ).toBe(false);
-    expect(
-      transport.requests.some(
-        (request) => request.method === "approval/decide",
-      ),
-    ).toBe(false);
+    expect(transport.requests.filter((request) => request.method === "turn/start")).toHaveLength(1);
+    expect(transport.requests.some((request) => request.method === "view/subscribe")).toBe(false);
+    expect(transport.requests.some((request) => request.method === "approval/decide")).toBe(false);
     await releasedPromise;
     expect(released).toBe(true);
     await host.close();

@@ -36,9 +36,7 @@ export function resolveContributorMode(raw: unknown): ContributorMode {
 }
 
 /** The per-process serve flag pair for the resolved lane. */
-export function contributorServeArgs(
-  mode: ContributorMode,
-): [string, ContributorMode] {
+export function contributorServeArgs(mode: ContributorMode): [string, ContributorMode] {
   return ["--contributor-mode", mode];
 }
 
@@ -47,10 +45,7 @@ export function contributorServeArgs(
  * host (which bills turns) and the short-lived catalog host (model/list is
  * unbilled) never diverge on the requested lane.
  */
-export function baseServeArgs(
-  providerId: string,
-  mode: ContributorMode,
-): string[] {
+export function baseServeArgs(providerId: string, mode: ContributorMode): string[] {
   return ["serve", "--provider", providerId, ...contributorServeArgs(mode)];
 }
 
@@ -58,9 +53,7 @@ export interface ServeHelpResult {
   stdout: string;
 }
 
-export type ServeHelpRunner = (
-  museBin: string,
-) => ServeHelpResult | Promise<ServeHelpResult>;
+export type ServeHelpRunner = (museBin: string) => ServeHelpResult | Promise<ServeHelpResult>;
 
 function defaultServeHelpRunner(museBin: string): ServeHelpResult {
   const result = spawnSync(museBin, ["serve", "--help"], {

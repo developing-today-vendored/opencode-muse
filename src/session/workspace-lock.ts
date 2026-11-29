@@ -14,16 +14,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-  WorkspaceBusyError,
-  WorkspaceLockCorruptError,
-  RegistryValidationError,
-} from "../errors.js";
-import {
-  assertSafeStateDirectory,
-  SessionRegistry,
-  type ResolveStateDirectoryOptions,
-} from "./registry.js";
+import { WorkspaceBusyError, WorkspaceLockCorruptError, RegistryValidationError } from "../errors.js";
+import { assertSafeStateDirectory, SessionRegistry, type ResolveStateDirectoryOptions } from "./registry.js";
 
 const HASH_PATTERN = /^[a-f0-9]{64}$/;
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9._:@+_-]{1,512}$/;
@@ -71,14 +63,7 @@ function decodeLock(value: unknown, workspaceFingerprint: string): LockRecord {
     !Number.isFinite(value.acquiredAt) ||
     Object.keys(value).some(
       (key) =>
-        ![
-          "version",
-          "workspaceFingerprint",
-          "openCodeSessionId",
-          "ownerToken",
-          "pid",
-          "acquiredAt",
-        ].includes(key),
+        !["version", "workspaceFingerprint", "openCodeSessionId", "ownerToken", "pid", "acquiredAt"].includes(key),
     )
   ) {
     throw new WorkspaceLockCorruptError();
@@ -130,14 +115,8 @@ export class WorkspaceLock {
     this.createOwnerToken = options.ownerToken ?? randomUUID;
   }
 
-  async acquire(
-    workspaceFingerprint: string,
-    openCodeSessionId: string,
-  ): Promise<LockLease> {
-    if (
-      !HASH_PATTERN.test(workspaceFingerprint) ||
-      !IDENTIFIER_PATTERN.test(openCodeSessionId)
-    )
+  async acquire(workspaceFingerprint: string, openCodeSessionId: string): Promise<LockLease> {
+    if (!HASH_PATTERN.test(workspaceFingerprint) || !IDENTIFIER_PATTERN.test(openCodeSessionId))
       throw new RegistryValidationError();
     ensurePrivateDirectory(dirname(this.directory));
     ensurePrivateDirectory(this.directory);
@@ -162,8 +141,7 @@ export class WorkspaceLock {
       const existing = this.read(path, workspaceFingerprint);
       if (!existing) continue;
       if (this.isProcessAlive(existing.pid)) throw new WorkspaceBusyError();
-      if (!this.removeIfUnchanged(path, existing))
-        throw new WorkspaceBusyError();
+      if (!this.removeIfUnchanged(path, existing)) throw new WorkspaceBusyError();
     }
 
     throw new WorkspaceBusyError();
@@ -202,17 +180,11 @@ export class WorkspaceLock {
     }
   }
 
-  private read(
-    path: string,
-    workspaceFingerprint: string,
-  ): LockRecord | undefined {
+  private read(path: string, workspaceFingerprint: string): LockRecord | undefined {
     try {
       if (!existsSync(path)) return undefined;
       if (statSync(path).size > 16_384) throw new WorkspaceLockCorruptError();
-      return decodeLock(
-        JSON.parse(readFileSync(path, "utf8")) as unknown,
-        workspaceFingerprint,
-      );
+      return decodeLock(JSON.parse(readFileSync(path, "utf8")) as unknown, workspaceFingerprint);
     } catch (error) {
       if (isMissingError(error)) return undefined;
       if (error instanceof WorkspaceLockCorruptError) throw error;
@@ -259,8 +231,7 @@ export class WorkspaceLock {
       }
       if (!isExistsError(error)) throw new WorkspaceLockCorruptError();
       const existingClaim = this.readRecoveryClaim(claimPath);
-      if (this.isProcessAlive(existingClaim.pid))
-        throw new WorkspaceBusyError();
+      if (this.isProcessAlive(existingClaim.pid)) throw new WorkspaceBusyError();
       // A crashed recovery owner cannot be safely removed by a competing process;
       // fail closed rather than risk deleting a newly acquired workspace lock.
       throw new WorkspaceLockCorruptError();
@@ -271,11 +242,7 @@ export class WorkspaceLock {
       const current = this.read(path, observed.workspaceFingerprint);
       if (!current) return true;
       const after = statSync(path);
-      if (
-        current.ownerToken !== observed.ownerToken ||
-        before.dev !== after.dev ||
-        before.ino !== after.ino
-      )
+      if (current.ownerToken !== observed.ownerToken || before.dev !== after.dev || before.ino !== after.ino)
         return false;
       if (this.isProcessAlive(current.pid)) return false;
       unlinkSync(path);
@@ -288,11 +255,7 @@ export class WorkspaceLock {
     } finally {
       try {
         const currentClaim = this.readRecoveryClaim(claimPath);
-        if (
-          currentClaim.ownerToken === claimToken &&
-          currentClaim.pid === process.pid
-        )
-          unlinkSync(claimPath);
+        if (currentClaim.ownerToken === claimToken && currentClaim.pid === process.pid) unlinkSync(claimPath);
       } catch {
         // Do not remove a malformed or replaced recovery claim.
       }
@@ -308,9 +271,7 @@ export class WorkspaceLock {
         typeof value.ownerToken !== "string" ||
         typeof value.pid !== "number" ||
         !Number.isInteger(value.pid) ||
-        Object.keys(value).some(
-          (key) => !["version", "ownerToken", "pid"].includes(key),
-        )
+        Object.keys(value).some((key) => !["version", "ownerToken", "pid"].includes(key))
       ) {
         throw new WorkspaceLockCorruptError();
       }
@@ -339,10 +300,7 @@ export class WorkspaceLock {
           released = true;
           return;
         }
-        if (
-          current.ownerToken !== record.ownerToken ||
-          current.pid !== record.pid
-        ) {
+        if (current.ownerToken !== record.ownerToken || current.pid !== record.pid) {
           released = true;
           return;
         }
@@ -371,10 +329,5 @@ function isMissingError(error: unknown): boolean {
 }
 
 function isNodeErrorCode(error: unknown, code: string): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === code
-  );
+  return typeof error === "object" && error !== null && "code" in error && error.code === code;
 }

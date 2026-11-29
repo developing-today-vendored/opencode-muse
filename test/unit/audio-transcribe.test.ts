@@ -12,17 +12,9 @@ import {
 import { extractTurnInput } from "../../src/model/prompt.js";
 
 const audioPart = (mediaType: string, data: Uint8Array) =>
-  [
-    { role: "user", content: [{ type: "file", mediaType, data }] },
-  ] as unknown as LanguageModelV3Prompt;
+  [{ role: "user", content: [{ type: "file", mediaType, data }] }] as unknown as LanguageModelV3Prompt;
 
-function wavBytes({
-  seconds,
-  sampleRate = 16000,
-}: {
-  seconds: number;
-  sampleRate?: number;
-}): Uint8Array {
+function wavBytes({ seconds, sampleRate = 16000 }: { seconds: number; sampleRate?: number }): Uint8Array {
   const dataSize = seconds * sampleRate * 2;
   const buffer = Buffer.alloc(44 + dataSize);
   buffer.write("RIFF", 0);
@@ -49,14 +41,9 @@ describe("audio transcription via muse voice transcribe", () => {
       return { exit: 0, stdout: "hello there\n", stderr: "" };
     };
     const transcribe = createCliTranscriber({ museBin: "muse-test", spawn });
-    const result = await extractTurnInput(
-      audioPart("audio/wav", Uint8Array.from([1, 2, 3, 4])),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/wav", Uint8Array.from([1, 2, 3, 4])), [], [], {
+      transcribeAudio: transcribe,
+    });
 
     expect(result).toMatchObject({
       ok: true,
@@ -84,14 +71,9 @@ describe("audio transcription via muse voice transcribe", () => {
       };
     };
     const transcribe = createCliTranscriber({ spawn });
-    const result = await extractTurnInput(
-      audioPart("audio/mpeg", Uint8Array.from([9, 9])),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/mpeg", Uint8Array.from([9, 9])), [], [], {
+      transcribeAudio: transcribe,
+    });
 
     expect(result).toMatchObject({
       ok: false,
@@ -108,14 +90,9 @@ describe("audio transcription via muse voice transcribe", () => {
       stderr: "error: no words heard",
     });
     const transcribe = createCliTranscriber({ spawn });
-    const result = await extractTurnInput(
-      audioPart("audio/ogg", Uint8Array.from([7])),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/ogg", Uint8Array.from([7])), [], [], {
+      transcribeAudio: transcribe,
+    });
 
     expect(result).toMatchObject({
       ok: false,
@@ -130,14 +107,9 @@ describe("audio transcription via muse voice transcribe", () => {
       stderr: "",
     });
     const transcribe = createCliTranscriber({ spawn });
-    const result = await extractTurnInput(
-      audioPart("audio/wav", Uint8Array.from([7])),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/wav", Uint8Array.from([7])), [], [], {
+      transcribeAudio: transcribe,
+    });
 
     expect(result).toMatchObject({
       ok: false,
@@ -150,14 +122,9 @@ describe("audio transcription via muse voice transcribe", () => {
       throw new Error("boom");
     };
     const transcribe = createCliTranscriber({ spawn });
-    const result = await extractTurnInput(
-      audioPart("audio/wav", Uint8Array.from([7])),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/wav", Uint8Array.from([7])), [], [], {
+      transcribeAudio: transcribe,
+    });
 
     expect(result).toMatchObject({
       ok: false,
@@ -168,14 +135,9 @@ describe("audio transcription via muse voice transcribe", () => {
   test("transcribe.hungSpawnTimesOut", async () => {
     const spawn: TranscribeSpawn = () => new Promise(() => {});
     const transcribe = createCliTranscriber({ spawn, timeoutMs: 50 });
-    const result = await extractTurnInput(
-      audioPart("audio/wav", Uint8Array.from([7])),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/wav", Uint8Array.from([7])), [], [], {
+      transcribeAudio: transcribe,
+    });
 
     expect(result).toMatchObject({
       ok: false,
@@ -229,15 +191,10 @@ describe("audio transcription via muse voice transcribe", () => {
       return { exit: 0, stdout: "x", stderr: "" };
     };
     const transcribe = createCliTranscriber({ spawn });
-    const result = await extractTurnInput(
-      audioPart("audio/wav", new Uint8Array(9)),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-        maxMediaBytes: 8,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/wav", new Uint8Array(9)), [], [], {
+      transcribeAudio: transcribe,
+      maxMediaBytes: 8,
+    });
 
     expect(result).toMatchObject({
       ok: false,
@@ -255,15 +212,10 @@ describe("audio transcription via muse voice transcribe", () => {
     const controller = new AbortController();
     controller.abort();
     const transcribe = createCliTranscriber({ spawn });
-    const result = await extractTurnInput(
-      audioPart("audio/wav", Uint8Array.from([1])),
-      [],
-      [],
-      {
-        transcribeAudio: transcribe,
-        signal: controller.signal,
-      },
-    );
+    const result = await extractTurnInput(audioPart("audio/wav", Uint8Array.from([1])), [], [], {
+      transcribeAudio: transcribe,
+      signal: controller.signal,
+    });
 
     expect(result).toMatchObject({ ok: false, error: { code: "aborted" } });
     expect(calls).toBe(0);
@@ -284,12 +236,8 @@ describe("audio transcription via muse voice transcribe", () => {
 
   test("transcribe.wavDurationParsesHeader", () => {
     expect(wavDurationMs(wavBytes({ seconds: 2 }))!).toBe(2000);
-    expect(wavDurationMs(wavBytes({ seconds: 1, sampleRate: 8000 }))!).toBe(
-      1000,
-    );
+    expect(wavDurationMs(wavBytes({ seconds: 1, sampleRate: 8000 }))!).toBe(1000);
     expect(wavDurationMs(new Uint8Array([1, 2, 3]))).toBeUndefined();
-    expect(
-      wavDurationMs(wavBytes({ seconds: 1 }).slice(0, 20)),
-    ).toBeUndefined();
+    expect(wavDurationMs(wavBytes({ seconds: 1 }).slice(0, 20))).toBeUndefined();
   });
 });

@@ -21,8 +21,7 @@ function bytesForFileData(data: unknown): Uint8Array | string | undefined {
 }
 
 function visibleParts(content: unknown): Array<Record<string, string>> {
-  const parts =
-    typeof content === "string" ? [{ type: "text", text: content }] : content;
+  const parts = typeof content === "string" ? [{ type: "text", text: content }] : content;
   if (!Array.isArray(parts)) return [];
   const result: Array<Record<string, string>> = [];
   for (const rawPart of parts) {
@@ -50,9 +49,7 @@ function visibleParts(content: unknown): Array<Record<string, string>> {
   return result;
 }
 
-export function fingerprintTranscript(
-  prompt: readonly VisiblePromptMessage[],
-): string[] {
+export function fingerprintTranscript(prompt: readonly VisiblePromptMessage[]): string[] {
   const fingerprints: string[] = [];
   for (const message of prompt) {
     if (message.role !== "user" && message.role !== "assistant") continue;
@@ -74,10 +71,7 @@ export function promptContainsCompactionFingerprint(
   if (!/^[a-f0-9]{64}$/.test(candidateFingerprint)) return false;
   for (const message of prompt) {
     if (message.role !== "user" && message.role !== "assistant") continue;
-    const parts =
-      typeof message.content === "string"
-        ? [{ type: "text", text: message.content }]
-        : message.content;
+    const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
     if (!Array.isArray(parts)) continue;
     for (const rawPart of parts) {
       if (typeof rawPart !== "object" || rawPart === null) continue;
@@ -101,16 +95,11 @@ export function reconcileTranscript(
   pendingCompactionFingerprints: readonly string[],
   prompt?: readonly VisiblePromptMessage[],
 ): TranscriptReconciliation {
-  if (
-    previous.length <= current.length &&
-    previous.every((fingerprint, index) => current[index] === fingerprint)
-  )
+  if (previous.length <= current.length && previous.every((fingerprint, index) => current[index] === fingerprint))
     return "same";
   if (
     prompt &&
-    pendingCompactionFingerprints.some((candidate) =>
-      promptContainsCompactionFingerprint(prompt, candidate),
-    )
+    pendingCompactionFingerprints.some((candidate) => promptContainsCompactionFingerprint(prompt, candidate))
   ) {
     return "compacted";
   }

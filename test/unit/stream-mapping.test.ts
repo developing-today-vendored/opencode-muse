@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { MuseStreamMapper } from "../../src/model/stream.js";
 import type { MspNotification } from "../../src/msp/client.js";
 
-const event = (
-  method: string,
-  params: Record<string, unknown>,
-): MspNotification => ({ jsonrpc: "2.0", method, params });
+const event = (method: string, params: Record<string, unknown>): MspNotification => ({
+  jsonrpc: "2.0",
+  method,
+  params,
+});
 
 describe("Muse → LanguageModelV3 stream mapping", () => {
   test("stream.emitsTextStartDeltaEndAndFinishFromItemLifecycle", () => {
@@ -54,18 +55,8 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
       ),
     ];
 
-    expect(parts.map((part) => part.type)).toEqual([
-      "text-start",
-      "text-delta",
-      "text-delta",
-      "text-end",
-      "finish",
-    ]);
-    expect(
-      parts
-        .filter((part) => part.type === "text-delta")
-        .map((part) => part.delta),
-    ).toEqual(["Hello ", "world"]);
+    expect(parts.map((part) => part.type)).toEqual(["text-start", "text-delta", "text-delta", "text-end", "finish"]);
+    expect(parts.filter((part) => part.type === "text-delta").map((part) => part.delta)).toEqual(["Hello ", "world"]);
     expect(mapper.generatedText).toBe("Hello world");
     expect(parts.at(-1)).toMatchObject({
       type: "finish",
@@ -95,11 +86,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
         }),
       ),
     ];
-    expect(parts.map((part) => part.type)).toEqual([
-      "text-start",
-      "text-delta",
-      "text-end",
-    ]);
+    expect(parts.map((part) => part.type)).toEqual(["text-start", "text-delta", "text-end"]);
     expect(mapper.generatedText).toBe("whole answer");
   });
 
@@ -133,11 +120,10 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
         }),
       ),
     ];
-    expect(
-      parts
-        .filter((part) => part.type === "text-delta")
-        .map((part) => part.delta),
-    ).toEqual(["partial", " answer"]);
+    expect(parts.filter((part) => part.type === "text-delta").map((part) => part.delta)).toEqual([
+      "partial",
+      " answer",
+    ]);
     expect(mapper.generatedText).toBe("partial answer");
   });
 
@@ -246,11 +232,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
         }),
       ),
     ];
-    expect(parts.map((part) => part.type)).toEqual([
-      "reasoning-start",
-      "reasoning-delta",
-      "reasoning-end",
-    ]);
+    expect(parts.map((part) => part.type)).toEqual(["reasoning-start", "reasoning-delta", "reasoning-end"]);
     expect(JSON.stringify(parts)).not.toContain("raw-private-reasoning");
   });
 
@@ -449,9 +431,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
         terminal: "completed",
       }),
     );
-    const finish = parts.find(
-      (part) => (part as { type: string }).type === "finish",
-    );
+    const finish = parts.find((part) => (part as { type: string }).type === "finish");
     expect(finish).toMatchObject({
       usage: {
         inputTokens: {
@@ -512,9 +492,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
       }),
     );
     expect(failedParts.map((part) => part.type)).toEqual(["error", "finish"]);
-    expect(JSON.stringify(failedParts)).not.toContain(
-      "private provider details",
-    );
+    expect(JSON.stringify(failedParts)).not.toContain("private provider details");
 
     const future = new MuseStreamMapper("turn-2");
     const futureParts = future.accept(
@@ -544,9 +522,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
         },
       }),
     );
-    expect(JSON.stringify(parts)).not.toContain(
-      "credential-looking-private-detail",
-    );
+    expect(JSON.stringify(parts)).not.toContain("credential-looking-private-detail");
     expect(JSON.stringify(parts)).not.toContain("private");
     expect(parts[0]?.error).toMatchObject({ turnErrorKind: "unknown" });
   });
@@ -585,9 +561,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
     expect(delta).toContain("A. Allow once (once)");
     expect(delta).toContain("B. Deny (once)");
     expect(delta).toContain("Reply with one option");
-    expect(
-      (parts[3] as { finishReason: { unified: string } }).finishReason,
-    ).toMatchObject({ unified: "stop" });
+    expect((parts[3] as { finishReason: { unified: string } }).finishReason).toMatchObject({ unified: "stop" });
   });
 
   test("stream.linksWireRequirementObjectsToParkedChoices", () => {
@@ -595,21 +569,15 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
     // mapper must resolve it to the same canonical stage key the exchange
     // parked, or every real approval renders the choiceless notice.
     const seen: Array<{ approvalId: string; requirementId: string }> = [];
-    const mapper = new MuseStreamMapper(
-      "turn-1",
-      new Set(),
-      (approvalId, requirementId) => {
-        seen.push({ approvalId, requirementId });
-        return requirementId === "approval-1:0"
-          ? {
-              choices: [
-                { choiceId: "allow-once", label: "Allow once", scope: "once" },
-              ],
-              toolName: "network",
-            }
-          : undefined;
-      },
-    );
+    const mapper = new MuseStreamMapper("turn-1", new Set(), (approvalId, requirementId) => {
+      seen.push({ approvalId, requirementId });
+      return requirementId === "approval-1:0"
+        ? {
+            choices: [{ choiceId: "allow-once", label: "Allow once", scope: "once" }],
+            toolName: "network",
+          }
+        : undefined;
+    });
     const parts = mapper.accept(
       event("approval/requested", {
         sessionId: "ses-1",
@@ -619,9 +587,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
         toolName: "network",
       }),
     );
-    expect(seen).toEqual([
-      { approvalId: "approval-1", requirementId: "approval-1:0" },
-    ]);
+    expect(seen).toEqual([{ approvalId: "approval-1", requirementId: "approval-1:0" }]);
     const delta = (parts[1] as { delta: string }).delta;
     expect(delta).toContain("A. Allow once (once)");
     expect(delta).not.toContain("no presentable options");
@@ -659,16 +625,12 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
       "text-end",
       "finish",
     ]);
-    expect((parts[1] as { delta: string }).delta).toContain(
-      "no presentable options",
-    );
+    expect((parts[1] as { delta: string }).delta).toContain("no presentable options");
   });
 
   test("stream.ignoresMalformedApprovalRequestsWithoutEmitting", () => {
     const mapper = new MuseStreamMapper("turn-1");
-    expect(
-      mapper.accept(event("approval/requested", { sessionId: "ses-1" })),
-    ).toEqual([]);
+    expect(mapper.accept(event("approval/requested", { sessionId: "ses-1" }))).toEqual([]);
     expect(
       mapper.accept(
         event("approval/requested", {
@@ -707,9 +669,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
     expect(delta).toContain("Pick a color");
     expect(delta).toContain("A. Blue");
     expect(delta).toContain("Reply with one option");
-    expect(
-      (parts[3] as { finishReason: { unified: string } }).finishReason,
-    ).toMatchObject({ unified: "stop" });
+    expect((parts[3] as { finishReason: { unified: string } }).finishReason).toMatchObject({ unified: "stop" });
   });
 
   test("stream.prefersTheExchangeLookupOverStaleEventQuestions", () => {
@@ -748,9 +708,7 @@ describe("Muse → LanguageModelV3 stream mapping", () => {
           event("userInput/requested", {
             sessionId: "ses-1",
             userInputId: "ui-1",
-            questions: [
-              { id: "q-bad", header: "Bad", question: "Bad?", options: [] },
-            ],
+            questions: [{ id: "q-bad", header: "Bad", question: "Bad?", options: [] }],
           }),
         )
         .map((part) => (part as { type: string }).type),

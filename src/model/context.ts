@@ -1,9 +1,4 @@
-import type {
-  MuseModelSelection,
-  RequestContext,
-  ContextError,
-  MuseRequestKind,
-} from "../types.js";
+import type { MuseModelSelection, RequestContext, ContextError, MuseRequestKind } from "../types.js";
 
 export const MUSE_CONTEXT_HEADERS = Object.freeze({
   sessionID: "x-opencode-muse-session-id",
@@ -14,12 +9,7 @@ export const MUSE_CONTEXT_HEADERS = Object.freeze({
   variant: "x-opencode-muse-variant",
 });
 
-const REQUEST_KINDS = new Set<MuseRequestKind>([
-  "primary",
-  "title",
-  "compaction",
-  "generate",
-]);
+const REQUEST_KINDS = new Set<MuseRequestKind>(["primary", "title", "compaction", "generate"]);
 
 export interface ModelRequestHookInput {
   sessionID: string;
@@ -36,17 +26,13 @@ export interface LanguageModelCallContext {
   headers?: Record<string, string | undefined>;
 }
 
-function readHeader(
-  headers: Record<string, string | undefined> | undefined,
-  target: string,
-): string | undefined {
+function readHeader(headers: Record<string, string | undefined> | undefined, target: string): string | undefined {
   if (!headers) return undefined;
   const direct = headers[target];
   if (typeof direct === "string") return direct;
   const normalized = target.toLowerCase();
   for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() === normalized && typeof value === "string")
-      return value;
+    if (key.toLowerCase() === normalized && typeof value === "string") return value;
   }
   return undefined;
 }
@@ -67,8 +53,7 @@ export function addRequestContextHeaders(
   headers[MUSE_CONTEXT_HEADERS.kind] = request.kind;
   headers[MUSE_CONTEXT_HEADERS.modelID] = request.model.id;
   headers[MUSE_CONTEXT_HEADERS.providerID] = request.model.providerID;
-  if (request.model.variant)
-    headers[MUSE_CONTEXT_HEADERS.variant] = request.model.variant;
+  if (request.model.variant) headers[MUSE_CONTEXT_HEADERS.variant] = request.model.variant;
   else delete headers[MUSE_CONTEXT_HEADERS.variant];
   return true;
 }
@@ -87,8 +72,7 @@ export function readRequestContext(
   if (!directory) return contextError("missing", "directory");
   const kind = readHeader(headers, MUSE_CONTEXT_HEADERS.kind);
   if (!kind) return contextError("missing", "kind");
-  if (!REQUEST_KINDS.has(kind as MuseRequestKind))
-    return contextError("invalid", "kind");
+  if (!REQUEST_KINDS.has(kind as MuseRequestKind)) return contextError("invalid", "kind");
   const modelID = readHeader(headers, MUSE_CONTEXT_HEADERS.modelID);
   if (!modelID) return contextError("missing", "modelID");
   const providerID = readHeader(headers, MUSE_CONTEXT_HEADERS.providerID);
@@ -101,15 +85,8 @@ export function readRequestContext(
   const variant = rawVariant || undefined;
   // OpenCode's default agent sends the synthetic "default" variant when the user
   // did not choose one; resolve it to the catalog row's default reasoning effort.
-  const resolvedVariant =
-    variant === "default"
-      ? (museSelection.defaultReasoningEffort ?? undefined)
-      : variant;
-  if (
-    resolvedVariant &&
-    (!museSelection.variantsKnown ||
-      !museSelection.variants.includes(resolvedVariant))
-  ) {
+  const resolvedVariant = variant === "default" ? (museSelection.defaultReasoningEffort ?? undefined) : variant;
+  if (resolvedVariant && (!museSelection.variantsKnown || !museSelection.variants.includes(resolvedVariant))) {
     return contextError("unsupported-variant", "variant");
   }
 
@@ -119,9 +96,7 @@ export function readRequestContext(
     kind: kind as MuseRequestKind,
     modelID,
     providerID,
-    ...(resolvedVariant
-      ? { variant: resolvedVariant, effort: resolvedVariant }
-      : {}),
+    ...(resolvedVariant ? { variant: resolvedVariant, effort: resolvedVariant } : {}),
     museSelection,
   };
 }

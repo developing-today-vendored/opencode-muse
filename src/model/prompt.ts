@@ -1,7 +1,4 @@
-import type {
-  LanguageModelV3FilePart,
-  LanguageModelV3Prompt,
-} from "@ai-sdk/provider";
+import type { LanguageModelV3FilePart, LanguageModelV3Prompt } from "@ai-sdk/provider";
 import { fingerprintTranscript } from "../session/fingerprint.js";
 import type { TranscribeAudio } from "../msp/transcribe.js";
 import type { StagePdfAttachment } from "../msp/pdf.js";
@@ -50,8 +47,7 @@ export interface PromptInputError {
   mediaType?: string;
 }
 
-export type ExtractTurnInputResult =
-  ({ ok: true } & ExtractedTurnInput) | { ok: false; error: PromptInputError };
+export type ExtractTurnInputResult = ({ ok: true } & ExtractedTurnInput) | { ok: false; error: PromptInputError };
 
 export interface ExtractTurnInputOptions {
   maxMediaBytes?: number;
@@ -65,36 +61,27 @@ export interface ExtractTurnInputOptions {
 
 export interface ModelOptionsInput {
   responseFormat?: { type?: string; [key: string]: unknown };
-  toolChoice?:
-    string | { type?: string; toolName?: string; [key: string]: unknown };
+  toolChoice?: string | { type?: string; toolName?: string; [key: string]: unknown };
   tools?: readonly unknown[];
   [key: string]: unknown;
 }
 
 export type ModelOptionsResult =
-  | { ok: true; options: { toolsIgnored: boolean; ignoredOptions: string[] } }
-  | { ok: false; error: PromptInputError };
+  { ok: true; options: { toolsIgnored: boolean; ignoredOptions: string[] } } | { ok: false; error: PromptInputError };
 
 export const DEFAULT_MAX_MEDIA_BYTES = 64 * 1024 * 1024;
 export const DEFAULT_MAX_INLINE_IMAGE_BYTES = 7 * 1024 * 1024;
 
-function inputError(
-  code: PromptInputErrorCode,
-  fields: { field?: string; mediaType?: string } = {},
-): PromptInputError {
+function inputError(code: PromptInputErrorCode, fields: { field?: string; mediaType?: string } = {}): PromptInputError {
   return { type: "prompt-error", code, ...fields };
 }
 
 function safeMediaType(value: string): string {
   const normalized = value.toLowerCase();
-  return /^[a-z0-9.+*-]+\/[a-z0-9.+*-]+$/.test(normalized)
-    ? normalized
-    : "unknown";
+  return /^[a-z0-9.+*-]+\/[a-z0-9.+*-]+$/.test(normalized) ? normalized : "unknown";
 }
 
-export function fingerprintVisibleTranscript(
-  prompt: LanguageModelV3Prompt,
-): string[] {
+export function fingerprintVisibleTranscript(prompt: LanguageModelV3Prompt): string[] {
   return fingerprintTranscript(prompt);
 }
 
@@ -113,16 +100,13 @@ function visibleMessages(
 }
 
 function decodeBase64(value: string): Uint8Array | undefined {
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 === 1)
-    return undefined;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 === 1) return undefined;
   const bytes = Buffer.from(value, "base64");
   const canonical = bytes.toString("base64").replace(/=+$/, "");
   return canonical === value.replace(/=+$/, "") ? bytes : undefined;
 }
 
-function fileBytes(
-  part: LanguageModelV3FilePart,
-): { bytes: Uint8Array; mediaType: string } | PromptInputError {
+function fileBytes(part: LanguageModelV3FilePart): { bytes: Uint8Array; mediaType: string } | PromptInputError {
   let data: Uint8Array | string | URL = part.data;
   if (data instanceof URL) {
     if (data.protocol !== "data:")
@@ -131,8 +115,7 @@ function fileBytes(
       });
     data = data.href;
   }
-  if (typeof data !== "string")
-    return { bytes: data, mediaType: part.mediaType };
+  if (typeof data !== "string") return { bytes: data, mediaType: part.mediaType };
   if (/^https?:\/\//i.test(data))
     return inputError("remote-media", {
       mediaType: safeMediaType(part.mediaType),
@@ -155,8 +138,7 @@ function fileBytes(
     encoded = match[2]!;
   }
   const bytes = decodeBase64(encoded);
-  if (!bytes || bytes.byteLength === 0)
-    return inputError("invalid-media", { mediaType: safeMediaType(mediaType) });
+  if (!bytes || bytes.byteLength === 0) return inputError("invalid-media", { mediaType: safeMediaType(mediaType) });
   return { bytes, mediaType };
 }
 
@@ -201,10 +183,7 @@ async function extractFilePart(
         mediaType: safeMediaType(decoded.mediaType),
       });
     }
-    const outcome = await transcribeAudio(
-      decoded.bytes,
-      decoded.mediaType.toLowerCase(),
-    );
+    const outcome = await transcribeAudio(decoded.bytes, decoded.mediaType.toLowerCase());
     if (!outcome.ok)
       return inputError(outcome.code, {
         mediaType: safeMediaType(decoded.mediaType),
@@ -223,11 +202,7 @@ async function extractFilePart(
     });
 
   if (mediaType.startsWith("image/")) {
-    if (
-      !new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]).has(
-        mediaType,
-      )
-    ) {
+    if (!new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]).has(mediaType)) {
       return inputError("unsupported-media", {
         mediaType: safeMediaType(mediaType),
       });
@@ -280,9 +255,7 @@ function sliceNewMessages(
   if (previousTranscriptFingerprints.length > 0) {
     if (
       previousTranscriptFingerprints.length > currentFingerprints.length ||
-      previousTranscriptFingerprints.some(
-        (fingerprint, index) => currentFingerprints[index] !== fingerprint,
-      )
+      previousTranscriptFingerprints.some((fingerprint, index) => currentFingerprints[index] !== fingerprint)
     ) {
       return { ok: false, reason: "transcript-diverged" };
     }
@@ -338,20 +311,15 @@ export async function extractTurnInput(
   contextAllowlist: readonly ContextFragment[],
   options: ExtractTurnInputOptions = {},
 ): Promise<ExtractTurnInputResult> {
-  if (options.signal?.aborted)
-    return { ok: false, error: inputError("aborted") };
+  if (options.signal?.aborted) return { ok: false, error: inputError("aborted") };
   const sliced = sliceNewMessages(prompt, previousTranscriptFingerprints);
   if (!sliced.ok) return { ok: false, error: inputError(sliced.reason) };
-  const currentUserMessages = sliced.messages.filter(
-    (entry) => entry.message.role === "user",
-  );
+  const currentUserMessages = sliced.messages.filter((entry) => entry.message.role === "user");
 
   const parts: ExtractedTurnPart[] = [];
   for (const fragment of contextAllowlist) {
-    if (options.signal?.aborted)
-      return { ok: false, error: inputError("aborted") };
-    if (!fragment.label.trim() || !fragment.text.trim())
-      return { ok: false, error: inputError("invalid-context") };
+    if (options.signal?.aborted) return { ok: false, error: inputError("aborted") };
+    if (!fragment.label.trim() || !fragment.text.trim()) return { ok: false, error: inputError("invalid-context") };
     parts.push({
       type: "text",
       text: `[${fragment.label.trim()}]\n${fragment.text}`,
@@ -360,33 +328,24 @@ export async function extractTurnInput(
 
   const limits = {
     maxMediaBytes: options.maxMediaBytes ?? DEFAULT_MAX_MEDIA_BYTES,
-    maxInlineImageBytes:
-      options.maxInlineImageBytes ?? DEFAULT_MAX_INLINE_IMAGE_BYTES,
+    maxInlineImageBytes: options.maxInlineImageBytes ?? DEFAULT_MAX_INLINE_IMAGE_BYTES,
   };
   for (const entry of currentUserMessages) {
     if (entry.message.role !== "user") continue;
     for (const part of entry.message.content) {
-      if (options.signal?.aborted)
-        return { ok: false, error: inputError("aborted") };
+      if (options.signal?.aborted) return { ok: false, error: inputError("aborted") };
       if (part.type === "text") {
         parts.push({ type: "text", text: part.text });
       } else if (part.type === "file") {
-        const mapped = await extractFilePart(
-          part,
-          limits,
-          options.transcribeAudio,
-          options.stagePdfAttachment,
-        );
+        const mapped = await extractFilePart(part, limits, options.transcribeAudio, options.stagePdfAttachment);
         if ("code" in mapped) return { ok: false, error: mapped };
         parts.push(mapped);
       }
     }
   }
 
-  if (options.signal?.aborted)
-    return { ok: false, error: inputError("aborted") };
-  if (parts.length === 0)
-    return { ok: false, error: inputError("no-new-user-input") };
+  if (options.signal?.aborted) return { ok: false, error: inputError("aborted") };
+  if (parts.length === 0) return { ok: false, error: inputError("no-new-user-input") };
   return { ok: true, parts, nextTranscriptFingerprints: sliced.fingerprints };
 }
 
@@ -404,9 +363,7 @@ export interface ApprovalResponse {
  * entries are ignored; the caller treats an unmatched response as stale and
  * drops it rather than failing the turn.
  */
-export function extractApprovalResponses(
-  prompt: LanguageModelV3Prompt,
-): ApprovalResponse[] {
+export function extractApprovalResponses(prompt: LanguageModelV3Prompt): ApprovalResponse[] {
   const responses: ApprovalResponse[] = [];
   for (const message of prompt) {
     if (message.role !== "user") continue;
@@ -416,11 +373,7 @@ export function extractApprovalResponses(
       if (typeof part !== "object" || part === null) continue;
       const candidate = part as Record<string, unknown>;
       if (candidate.type !== "tool-approval-response") continue;
-      if (
-        typeof candidate.approvalId !== "string" ||
-        typeof candidate.approved !== "boolean"
-      )
-        continue;
+      if (typeof candidate.approvalId !== "string" || typeof candidate.approved !== "boolean") continue;
       responses.push({
         approvalId: candidate.approvalId,
         approved: candidate.approved,
@@ -430,9 +383,7 @@ export function extractApprovalResponses(
   return responses;
 }
 
-export function validateModelOptions(
-  options: ModelOptionsInput,
-): ModelOptionsResult {
+export function validateModelOptions(options: ModelOptionsInput): ModelOptionsResult {
   if (options.responseFormat?.type === "json") {
     return {
       ok: false,
@@ -441,10 +392,7 @@ export function validateModelOptions(
       }),
     };
   }
-  if (
-    options.responseFormat !== undefined &&
-    options.responseFormat.type !== "text"
-  ) {
+  if (options.responseFormat !== undefined && options.responseFormat.type !== "text") {
     return {
       ok: false,
       error: inputError("unsupported-response-format", {
@@ -479,9 +427,7 @@ export function validateModelOptions(
     "seed",
     "providerOptions",
   ];
-  const ignoredOptions = samplingOptions.filter(
-    (name) => options[name] !== undefined,
-  );
+  const ignoredOptions = samplingOptions.filter((name) => options[name] !== undefined);
   return {
     ok: true,
     options: { toolsIgnored: (options.tools?.length ?? 0) > 0, ignoredOptions },

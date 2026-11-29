@@ -21,9 +21,7 @@ function makeExport(
 ): SchemaExport {
   return {
     manifest: {
-      fingerprint:
-        overrides.fingerprint ??
-        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      fingerprint: overrides.fingerprint ?? "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       schemaVersion: overrides.schemaVersion ?? 1,
       experimental: false,
     },
@@ -109,26 +107,15 @@ describe("schemaDiff.classifySnapshots", () => {
     );
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(true);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "note" && f.detail.includes("shiny/new"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "note" && f.detail.includes("shiny/new"))).toBe(true);
   });
 
   test("removed curated method fails closed", () => {
     const oldSnap = snap(makeExport(), "1.4.12");
-    const next = snap(
-      makeExport({ methods: { "model/list": { type: "object" } } }),
-      "1.4.13",
-    );
+    const next = snap(makeExport({ methods: { "model/list": { type: "object" } } }), "1.4.13");
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(false);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "breaking" && f.detail.includes("turn/start"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "breaking" && f.detail.includes("turn/start"))).toBe(true);
   });
 
   test("removed non-curated method passes with a note", () => {
@@ -145,11 +132,7 @@ describe("schemaDiff.classifySnapshots", () => {
     const next = snap(makeExport(), "1.4.13");
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(true);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "note" && f.detail.includes("legacy/unused"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "note" && f.detail.includes("legacy/unused"))).toBe(true);
   });
 
   test("changed curated member shape fails closed", () => {
@@ -168,11 +151,7 @@ describe("schemaDiff.classifySnapshots", () => {
     );
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(false);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "breaking" && f.detail.includes("turn/start"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "breaking" && f.detail.includes("turn/start"))).toBe(true);
   });
 
   test("changed non-curated member shape passes with a note", () => {
@@ -198,11 +177,7 @@ describe("schemaDiff.classifySnapshots", () => {
     );
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(true);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "note" && f.detail.includes("legacy/unused"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "note" && f.detail.includes("legacy/unused"))).toBe(true);
   });
 
   test("envelope version change fails closed", () => {
@@ -210,11 +185,7 @@ describe("schemaDiff.classifySnapshots", () => {
     const next = snap(makeExport({ schemaVersion: 2 }), "1.4.13");
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(false);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "breaking" && f.detail.includes("2"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "breaking" && f.detail.includes("2"))).toBe(true);
   });
 
   test("snapshots without member digests fall back to set-level comparison", () => {
@@ -226,9 +197,7 @@ describe("schemaDiff.classifySnapshots", () => {
     } as unknown as SchemaSnapshot;
     const result = classifySnapshots(thin, snap(makeExport(), "1.4.13"));
     expect(result.ok).toBe(true);
-    expect(result.findings.some((f) => f.detail.includes("member-level"))).toBe(
-      true,
-    );
+    expect(result.findings.some((f) => f.detail.includes("member-level"))).toBe(true);
   });
 
   test("malformed snapshots throw instead of passing", () => {
@@ -266,11 +235,7 @@ describe("schemaDiff.classifySnapshots", () => {
     );
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(true);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "note" && f.detail.includes("Item"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "note" && f.detail.includes("Item"))).toBe(true);
   });
 
   test("def with a new required field fails closed", () => {
@@ -297,26 +262,15 @@ describe("schemaDiff.classifySnapshots", () => {
     );
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(false);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "breaking" && f.detail.includes("Item"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "breaking" && f.detail.includes("Item"))).toBe(true);
   });
 
   test("removed def passes with a note when reachability is unknown", () => {
-    const oldSnap = snap(
-      makeExport({ defs: { Old: { type: "string" } } }),
-      "1.4.12",
-    );
+    const oldSnap = snap(makeExport({ defs: { Old: { type: "string" } } }), "1.4.12");
     const next = snap(makeExport({ defs: {} }), "1.4.13");
     const result = classifySnapshots(oldSnap, next);
     expect(result.ok).toBe(true);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "note" && f.detail.includes("Old"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "note" && f.detail.includes("Old"))).toBe(true);
   });
 
   test("collectRefs follows transitive refs from curated members", () => {
@@ -328,9 +282,7 @@ describe("schemaDiff.classifySnapshots", () => {
       TurnInput: { type: "string" },
       Unrelated: { type: "string" },
     };
-    expect(collectRefs(members, defs)).toEqual(
-      new Set(["TurnParams", "TurnInput"]),
-    );
+    expect(collectRefs(members, defs)).toEqual(new Set(["TurnParams", "TurnInput"]));
   });
 
   test("changed def unreachable from curated surface passes with a note", () => {
@@ -366,11 +318,7 @@ describe("schemaDiff.classifySnapshots", () => {
     };
     const result = classifySnapshots(oldSnap, next, { newBodies });
     expect(result.ok).toBe(true);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "note" && f.detail.includes("Far"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "note" && f.detail.includes("Far"))).toBe(true);
   });
 
   test("removed def referenced from curated surface fails closed with bodies", () => {
@@ -392,10 +340,6 @@ describe("schemaDiff.classifySnapshots", () => {
     };
     const result = classifySnapshots(oldSnap, next, { newBodies });
     expect(result.ok).toBe(false);
-    expect(
-      result.findings.some(
-        (f) => f.severity === "breaking" && f.detail.includes("TurnParams"),
-      ),
-    ).toBe(true);
+    expect(result.findings.some((f) => f.severity === "breaking" && f.detail.includes("TurnParams"))).toBe(true);
   });
 });

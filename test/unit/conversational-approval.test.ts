@@ -23,43 +23,18 @@ function choices() {
 
 describe("Conversational approval matching", () => {
   test("conversational.matchesLetterNumberAndNameForms", () => {
-    expect(matchConversationalChoice(choices(), "A")?.choiceId).toBe(
-      "allow-once",
-    );
-    expect(matchConversationalChoice(choices(), "a")?.choiceId).toBe(
-      "allow-once",
-    );
-    expect(matchConversationalChoice(choices(), "Blue")?.choiceId).toBe(
-      "allow-once",
-    );
-    expect(matchConversationalChoice(choices(), "blue")?.choiceId).toBe(
-      "allow-once",
-    );
-    expect(matchConversationalChoice(choices(), "A Blue")?.choiceId).toBe(
-      "allow-once",
-    );
-    expect(matchConversationalChoice(choices(), "a-blue")?.choiceId).toBe(
-      "allow-once",
-    );
-    expect(matchConversationalChoice(choices(), "1")?.choiceId).toBe(
-      "allow-once",
-    );
-    expect(matchConversationalChoice(choices(), "  C  ")?.choiceId).toBe(
-      "deny-once",
-    );
+    expect(matchConversationalChoice(choices(), "A")?.choiceId).toBe("allow-once");
+    expect(matchConversationalChoice(choices(), "a")?.choiceId).toBe("allow-once");
+    expect(matchConversationalChoice(choices(), "Blue")?.choiceId).toBe("allow-once");
+    expect(matchConversationalChoice(choices(), "blue")?.choiceId).toBe("allow-once");
+    expect(matchConversationalChoice(choices(), "A Blue")?.choiceId).toBe("allow-once");
+    expect(matchConversationalChoice(choices(), "a-blue")?.choiceId).toBe("allow-once");
+    expect(matchConversationalChoice(choices(), "1")?.choiceId).toBe("allow-once");
+    expect(matchConversationalChoice(choices(), "  C  ")?.choiceId).toBe("deny-once");
   });
 
   test("conversational.rejectsMeaningBasedAndUnknownInput", () => {
-    for (const input of [
-      "yes",
-      "ok",
-      "go ahead",
-      "D",
-      "4",
-      "Yellow",
-      "Blueish",
-      "",
-    ]) {
+    for (const input of ["yes", "ok", "go ahead", "D", "4", "Yellow", "Blueish", ""]) {
       expect(matchConversationalChoice(choices(), input)).toBeNull();
     }
   });
@@ -162,15 +137,8 @@ describe("Conversational approval exchange", () => {
       toolName: "shell",
     });
     const described = exchange.describePending();
-    expect(described.map((entry) => entry.approvalId)).toEqual([
-      "appr_1",
-      "appr_2",
-    ]);
-    expect(described[0]?.choices.map((choice) => choice.label)).toEqual([
-      "Blue",
-      "Red",
-      "Cyan",
-    ]);
+    expect(described.map((entry) => entry.approvalId)).toEqual(["appr_1", "appr_2"]);
+    expect(described[0]?.choices.map((choice) => choice.label)).toEqual(["Blue", "Red", "Cyan"]);
     expect(described[0]?.toolName).toBe("edit_file");
     expect(described[1]?.toolName).toBe("shell");
   });
@@ -209,9 +177,7 @@ describe("Conversational approval exchange", () => {
 
   test("conversational.fallsBackToChoiceIdsWithoutDecisionOrScope", () => {
     const derived = conversationalChoices([{ choiceId: "net-allow" }]);
-    expect(derived).toEqual([
-      { choiceId: "net-allow", label: "net-allow", scope: "" },
-    ]);
+    expect(derived).toEqual([{ choiceId: "net-allow", label: "net-allow", scope: "" }]);
     expect(conversationalChoices([{ choiceId: 42 }])).toEqual([]);
   });
 });

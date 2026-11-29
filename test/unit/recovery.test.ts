@@ -1,14 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  describeRecoveryBlock,
-  matchRecoveryDecision,
-  renderRecoveryPrompt,
-} from "../../src/session/recovery.js";
+import { describeRecoveryBlock, matchRecoveryDecision, renderRecoveryPrompt } from "../../src/session/recovery.js";
 import type { SessionRegistryEntry } from "../../src/session/registry.js";
 
-function entry(
-  overrides: Partial<SessionRegistryEntry> = {},
-): SessionRegistryEntry {
+function entry(overrides: Partial<SessionRegistryEntry> = {}): SessionRegistryEntry {
   return {
     openCodeSessionId: "ses_oc_1",
     museSessionId: "ses_muse_1",
@@ -48,10 +42,7 @@ describe("session recovery offer", () => {
   });
 
   test("recovery.describesAnActiveTurnWithoutPendingCommands", () => {
-    const block = describeRecoveryBlock(
-      entry({ activeTurnId: "turn-9" }),
-      2_000_000,
-    );
+    const block = describeRecoveryBlock(entry({ activeTurnId: "turn-9" }), 2_000_000);
     expect(block).toMatchObject({ method: "turn", hasActiveTurn: true });
   });
 
@@ -72,9 +63,7 @@ describe("session recovery offer", () => {
     expect(matchRecoveryDecision("A")).toBe(true);
     expect(matchRecoveryDecision("a")).toBe(true);
     expect(matchRecoveryDecision("1")).toBe(true);
-    expect(
-      matchRecoveryDecision("Abandon the stuck turn and restart fresh"),
-    ).toBe(true);
+    expect(matchRecoveryDecision("Abandon the stuck turn and restart fresh")).toBe(true);
     expect(matchRecoveryDecision("B")).toBe(false);
     expect(matchRecoveryDecision("Keep waiting")).toBe(false);
     // Bare verbs are not exact forms — same fail-closed discipline as

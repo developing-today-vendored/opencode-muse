@@ -1,8 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { MspHost } from "../../src/msp/host.js";
 
-const workspaceRoot =
-  process.env.MUSE_PROBE_WORKSPACE ?? "/tmp/opencode/muse-catalog-probe";
+const workspaceRoot = process.env.MUSE_PROBE_WORKSPACE ?? "/tmp/opencode/muse-catalog-probe";
 mkdirSync(workspaceRoot, { recursive: true });
 
 let host: MspHost | undefined;
@@ -34,9 +33,7 @@ try {
   console.log(
     JSON.stringify({
       status: "MSP_CATALOG_PROBED",
-      schemaFingerprint:
-        (host.initializeResult.schema as { fingerprint?: string } | undefined)
-          ?.fingerprint ?? null,
+      schemaFingerprint: (host.initializeResult.schema as { fingerprint?: string } | undefined)?.fingerprint ?? null,
       providerId: result.providerId ?? null,
       profileId: result.profileId ?? null,
       source: result.source ?? null,

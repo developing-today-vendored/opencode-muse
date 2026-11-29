@@ -4,9 +4,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 
 const PROVIDER_ID = "correlation-probe";
-const LOG_PATH =
-  process.env.OPENCODE_MUSE_CORRELATION_LOG ??
-  "/tmp/opencode/muse-correlation/events.jsonl";
+const LOG_PATH = process.env.OPENCODE_MUSE_CORRELATION_LOG ?? "/tmp/opencode/muse-correlation/events.jsonl";
 const PREFIX = "x-muse-probe-";
 
 function hash(value) {
@@ -34,8 +32,7 @@ function encode(values) {
 }
 
 function readHeader(headers, name) {
-  if (headers && typeof headers.get === "function")
-    return headers.get(`${PREFIX}${name}`) ?? "";
+  if (headers && typeof headers.get === "function") return headers.get(`${PREFIX}${name}`) ?? "";
   const wanted = `${PREFIX}${name}`.toLowerCase();
   for (const [key, value] of Object.entries(headers ?? {})) {
     if (key.toLowerCase() === wanted) return String(value ?? "");
@@ -74,12 +71,7 @@ function logModelCall(method, options) {
   const observed = encode(values);
   const toolChoice = options.toolChoice;
   const requiredPresent = Boolean(
-    values.sessionID &&
-    values.directory &&
-    values.kind &&
-    values.modelID &&
-    values.providerID &&
-    values.variant,
+    values.sessionID && values.directory && values.kind && values.modelID && values.providerID && values.variant,
   );
   const matched = Boolean(expected && expected === observed && requiredPresent);
   record({
@@ -95,27 +87,15 @@ function logModelCall(method, options) {
     profilePresent: Boolean(values.profileID),
     variant: values.variant || null,
     generationOptions: {
-      maxOutputTokens:
-        typeof options.maxOutputTokens === "number"
-          ? options.maxOutputTokens
-          : null,
+      maxOutputTokens: typeof options.maxOutputTokens === "number" ? options.maxOutputTokens : null,
       temperaturePresent: typeof options.temperature === "number",
       topPPresent: typeof options.topP === "number",
       topKPresent: typeof options.topK === "number",
       seedPresent: typeof options.seed === "number",
-      stopSequenceCount: Array.isArray(options.stopSequences)
-        ? options.stopSequences.length
-        : 0,
-      responseFormatType:
-        typeof options.responseFormat?.type === "string"
-          ? options.responseFormat.type
-          : null,
+      stopSequenceCount: Array.isArray(options.stopSequences) ? options.stopSequences.length : 0,
+      responseFormatType: typeof options.responseFormat?.type === "string" ? options.responseFormat.type : null,
       toolChoiceType:
-        typeof toolChoice === "string"
-          ? toolChoice
-          : typeof toolChoice?.type === "string"
-            ? toolChoice.type
-            : null,
+        typeof toolChoice === "string" ? toolChoice : typeof toolChoice?.type === "string" ? toolChoice.type : null,
       toolCount: Array.isArray(options.tools) ? options.tools.length : 0,
     },
   });
@@ -133,9 +113,7 @@ function makeModel(modelID) {
         content: [
           {
             type: "text",
-            text: matched
-              ? "CORRELATION_OK doGenerate"
-              : "CORRELATION_MISSING doGenerate",
+            text: matched ? "CORRELATION_OK doGenerate" : "CORRELATION_MISSING doGenerate",
           },
         ],
         finishReason: { unified: "stop" },
@@ -150,9 +128,7 @@ function makeModel(modelID) {
     },
     async doStream(options = {}) {
       const matched = logModelCall("doStream", options);
-      const text = matched
-        ? "CORRELATION_OK doStream"
-        : "CORRELATION_MISSING doStream";
+      const text = matched ? "CORRELATION_OK doStream" : "CORRELATION_MISSING doStream";
       const stream = new ReadableStream({
         start(controller) {
           controller.enqueue({ type: "stream-start", warnings: [] });

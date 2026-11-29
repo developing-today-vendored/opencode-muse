@@ -1,8 +1,4 @@
-import {
-  MspError,
-  ProtocolError as SdkProtocolError,
-  type CommandOptions,
-} from "@muse-code/sdk";
+import { MspError, ProtocolError as SdkProtocolError, type CommandOptions } from "@muse-code/sdk";
 import {
   MspCommandRejectedError,
   MspCommandTimeoutError,
@@ -26,20 +22,11 @@ export interface MspServerRequest {
 
 export interface MspConnectionLike {
   readonly closed?: Promise<void>;
-  command(
-    method: string,
-    params: Record<string, unknown>,
-    options?: CommandOptions,
-  ): Promise<Record<string, unknown>>;
-  request(
-    method: string,
-    params?: Record<string, unknown>,
-  ): Promise<Record<string, unknown>>;
+  command(method: string, params: Record<string, unknown>, options?: CommandOptions): Promise<Record<string, unknown>>;
+  request(method: string, params?: Record<string, unknown>): Promise<Record<string, unknown>>;
   mintCommandId(): string;
   onNotification(handler: (notification: MspNotification) => void): void;
-  onServerRequest?(
-    handler: (request: MspServerRequest) => Promise<Record<string, unknown>>,
-  ): void;
+  onServerRequest?(handler: (request: MspServerRequest) => Promise<Record<string, unknown>>): void;
   onProtocolError?(handler: (error: unknown) => void): void;
   close(): Promise<void>;
 }
@@ -48,9 +35,7 @@ export interface MspClientOptions {
   commandTimeoutMs?: number;
   requestTimeoutMs?: number;
   closeConnection?: boolean;
-  onServerRequest?: (
-    request: MspServerRequest,
-  ) => Promise<Record<string, unknown>>;
+  onServerRequest?: (request: MspServerRequest) => Promise<Record<string, unknown>>;
   onFatal?: () => void;
 }
 
@@ -67,12 +52,10 @@ class AsyncQueue<T> {
 
   push(value: T): void {
     if (this.ended) return;
-    const reader = this.readers.values().next()
-      .value as typeof this.readers extends Set<infer T> ? T : never;
+    const reader = this.readers.values().next().value as typeof this.readers extends Set<infer T> ? T : never;
     if (reader) {
       this.readers.delete(reader);
-      if (reader.onAbort && reader.signal)
-        reader.signal.removeEventListener("abort", reader.onAbort);
+      if (reader.onAbort && reader.signal) reader.signal.removeEventListener("abort", reader.onAbort);
       reader.resolve({ value, done: false });
       return;
     }
@@ -108,8 +91,7 @@ class AsyncQueue<T> {
     if (this.ended) return;
     this.ended = true;
     for (const reader of this.readers) {
-      if (reader.onAbort && reader.signal)
-        reader.signal.removeEventListener("abort", reader.onAbort);
+      if (reader.onAbort && reader.signal) reader.signal.removeEventListener("abort", reader.onAbort);
       reader.resolve({ value: undefined, done: true });
     }
     this.readers.clear();
@@ -120,8 +102,7 @@ class AsyncQueue<T> {
     this.failure = error;
     this.ended = true;
     for (const reader of this.readers) {
-      if (reader.onAbort && reader.signal)
-        reader.signal.removeEventListener("abort", reader.onAbort);
+      if (reader.onAbort && reader.signal) reader.signal.removeEventListener("abort", reader.onAbort);
       reader.reject(error);
     }
     this.readers.clear();
@@ -132,11 +113,7 @@ function abortError(): DOMException {
   return new DOMException("MSP subscription aborted", "AbortError");
 }
 
-function withTimeout<T>(
-  promise: Promise<T>,
-  timeoutMs: number,
-  timeout: () => Error,
-): Promise<T> {
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, timeout: () => Error): Promise<T> {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise;
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
@@ -151,16 +128,10 @@ function withTimeout<T>(
 
 function safeRequestFailure(method: string, error: unknown): Error {
   if (error instanceof MspError) {
-    return new MspCommandRejectedError(
-      method,
-      error.code,
-      error.kind,
-      error.retryable,
-    );
+    return new MspCommandRejectedError(method, error.code, error.kind, error.retryable);
   }
   if (error instanceof SdkProtocolError) return new MspProtocolError(method);
-  if (error instanceof Error && error.name === "MspRequestTimeoutError")
-    return error;
+  if (error instanceof Error && error.name === "MspRequestTimeoutError") return error;
   return new MspTransportError(method);
 }
 
@@ -193,8 +164,7 @@ export class MspClient {
       if (this.observedProtocolFailure) return;
       this.observedProtocolFailure = new MspProtocolError();
       this.closed = true;
-      for (const subscription of this.subscribers)
-        subscription.queue.fail(this.observedProtocolFailure);
+      for (const subscription of this.subscribers) subscription.queue.fail(this.observedProtocolFailure);
       this.subscribers.clear();
       options.onFatal?.();
     });
@@ -231,10 +201,7 @@ export class MspClient {
     options: Omit<CommandOptions, "commandId"> = {},
   ): Promise<TResult> {
     this.assertOpen();
-    if (
-      typeof paramsWithCommandId.commandId !== "string" ||
-      paramsWithCommandId.commandId.length === 0
-    ) {
+    if (typeof paramsWithCommandId.commandId !== "string" || paramsWithCommandId.commandId.length === 0) {
       return Promise.reject(new MspProtocolError(method));
     }
     const request = this.connection.command(method, paramsWithCommandId, {
@@ -268,11 +235,7 @@ export class MspClient {
   }
 
   /** Start/resume already attach at their returned head; `after` explicitly requests replay. */
-  async *subscribe(
-    sessionId: string,
-    after?: string,
-    signal?: AbortSignal,
-  ): AsyncIterable<MspNotification> {
+  async *subscribe(sessionId: string, after?: string, signal?: AbortSignal): AsyncIterable<MspNotification> {
     this.assertOpen();
     if (!sessionId) throw new MspProtocolError("view/subscribe");
     if (signal?.aborted) throw abortError();
@@ -283,8 +246,7 @@ export class MspClient {
     };
     this.subscribers.add(subscription);
     try {
-      if (after !== undefined)
-        await this.request("view/subscribe", { sessionId, after });
+      if (after !== undefined) await this.request("view/subscribe", { sessionId, after });
       while (!signal?.aborted) {
         const next = await subscription.queue.next(signal);
         if (next.done) return;
@@ -332,8 +294,7 @@ export class MspClient {
           : undefined;
     if (sessionId === undefined) return;
     for (const subscription of this.subscribers) {
-      if (subscription.sessionId === sessionId)
-        subscription.queue.push(notification);
+      if (subscription.sessionId === sessionId) subscription.queue.push(notification);
     }
   }
 }

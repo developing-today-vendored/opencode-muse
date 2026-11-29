@@ -1,7 +1,6 @@
 import type { LanguageModelV3Prompt } from "@ai-sdk/provider";
 
-export type MetaRequestClass =
-  "title" | "compaction" | "unsupported-generate" | "agent";
+export type MetaRequestClass = "title" | "compaction" | "unsupported-generate" | "agent";
 
 interface PromptMessageLike {
   role?: string;
@@ -14,9 +13,7 @@ const MAX_DIGEST_CODEPOINTS = 12_000;
 const DIGEST_HEADER = "Transcript digest (local heuristic; not semantic):\n";
 const DIGEST_OMISSION = "[Omitted earlier content; no facts inferred.]";
 
-function promptMessages(
-  prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt,
-): readonly PromptMessageLike[] {
+function promptMessages(prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt): readonly PromptMessageLike[] {
   return prompt as readonly PromptMessageLike[];
 }
 
@@ -27,18 +24,13 @@ function textFromContent(content: unknown): string {
     .map((part) => {
       if (typeof part !== "object" || part === null) return "";
       const record = part as { type?: unknown; text?: unknown };
-      return record.type === "text" && typeof record.text === "string"
-        ? record.text
-        : "";
+      return record.type === "text" && typeof record.text === "string" ? record.text : "";
     })
     .filter((text) => text.length > 0)
     .join("\n");
 }
 
-function allText(
-  prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt,
-  role?: string,
-): string {
+function allText(prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt, role?: string): string {
   return promptMessages(prompt)
     .filter((message) => role === undefined || message.role === role)
     .map((message) => textFromContent(message.content))
@@ -63,12 +55,8 @@ function detectPromptKind(
     system.includes("summarizing, compacting, or merging context") ||
     system.includes("tasked with summarizing conversations") ||
     system.includes("summarize what was done in this conversation") ||
-    user.includes(
-      "this summary will be the only context available when the conversation continues",
-    ) ||
-    user.includes(
-      "create a detailed summary for continuing this coding session",
-    ) ||
+    user.includes("this summary will be the only context available when the conversation continues") ||
+    user.includes("create a detailed summary for continuing this coding session") ||
     user.includes("anchored summary below using the conversation history") ||
     user.includes("<previous-summary>")
   )
@@ -93,12 +81,8 @@ export function classifyMetaRequest(
 }
 
 /** Local, zero-model-call title from the first user-authored message only. */
-export function makeLocalTitle(
-  prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt,
-): string {
-  const firstUser = promptMessages(prompt).find(
-    (message) => message.role === "user",
-  );
+export function makeLocalTitle(prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt): string {
+  const firstUser = promptMessages(prompt).find((message) => message.role === "user");
   const text = textFromContent(firstUser?.content).replace(/\s+/g, " ").trim();
   if (!text) return DEFAULT_TITLE;
   const points = Array.from(text);
@@ -116,14 +100,10 @@ interface DigestMessage {
   text: string;
 }
 
-function digestMessages(
-  prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt,
-): DigestMessage[] {
+function digestMessages(prompt: readonly PromptMessageLike[] | LanguageModelV3Prompt): DigestMessage[] {
   return promptMessages(prompt)
     .filter(
-      (
-        message,
-      ): message is PromptMessageLike & { role: "user" | "assistant" } =>
+      (message): message is PromptMessageLike & { role: "user" | "assistant" } =>
         message.role === "user" || message.role === "assistant",
     )
     .map((message) => ({
@@ -171,22 +151,16 @@ export function makeCompactionDigest(
   maxOutputTokens?: number,
 ): string {
   const tokenBudget =
-    maxOutputTokens === undefined || !Number.isFinite(maxOutputTokens)
-      ? 1_024
-      : Math.floor(maxOutputTokens);
+    maxOutputTokens === undefined || !Number.isFinite(maxOutputTokens) ? 1_024 : Math.floor(maxOutputTokens);
   const maxCodepoints = Math.min(MAX_DIGEST_CODEPOINTS, tokenBudget);
   const messages = digestMessages(prompt);
   if (maxCodepoints < DIGEST_HEADER.length + DIGEST_OMISSION.length + 8) {
-    throw new Error(
-      "Compaction output budget is too small for a truthful labeled digest",
-    );
+    throw new Error("Compaction output budget is too small for a truthful labeled digest");
   }
   if (messages.length === 0) {
     const empty = `${DIGEST_HEADER}No user/assistant text was available.`;
     if (codepoints(empty).length > maxCodepoints)
-      throw new Error(
-        "Compaction output budget is too small for a truthful labeled digest",
-      );
+      throw new Error("Compaction output budget is too small for a truthful labeled digest");
     return empty;
   }
 
@@ -197,24 +171,16 @@ export function makeCompactionDigest(
   const pairs = completeExchangePairs(messages, firstIndex);
   const completeLines = [
     initialBlock,
-    ...pairs.map(
-      ([user, assistant]) => `User: ${user.text}\nAssistant: ${assistant.text}`,
-    ),
+    ...pairs.map(([user, assistant]) => `User: ${user.text}\nAssistant: ${assistant.text}`),
   ];
   const complete = `${DIGEST_HEADER}${completeLines.join("\n\n")}`;
   if (codepoints(complete).length <= maxCodepoints) return complete;
 
-  const fixedCost =
-    codepoints(DIGEST_HEADER).length + codepoints(DIGEST_OMISSION).length + 2;
+  const fixedCost = codepoints(DIGEST_HEADER).length + codepoints(DIGEST_OMISSION).length + 2;
   const bodyBudget = maxCodepoints - fixedCost;
   const initialLabel = `${initialIndex >= 0 ? "Initial request" : "Initial visible message"}: `;
-  const initialContentBudget = Math.min(
-    codepoints(initial.text).length,
-    Math.max(1, Math.floor(bodyBudget * 0.2)),
-  );
-  const selected = [
-    initialLabel + truncate(initial.text, initialContentBudget),
-  ];
+  const initialContentBudget = Math.min(codepoints(initial.text).length, Math.max(1, Math.floor(bodyBudget * 0.2)));
+  const selected = [initialLabel + truncate(initial.text, initialContentBudget)];
   let remaining = bodyBudget - codepoints(selected[0]!).length;
   const selectedPairs: string[] = [];
   for (let index = pairs.length - 1; index >= 0; index -= 1) {
@@ -224,8 +190,7 @@ export function makeCompactionDigest(
     const cost = codepoints(block).length + separatorCost;
     if (cost > remaining) {
       if (selectedPairs.length === 0 && remaining > 32) {
-        const prefixCost =
-          codepoints("User: \nAssistant: ").length + separatorCost;
+        const prefixCost = codepoints("User: \nAssistant: ").length + separatorCost;
         const textBudget = remaining - prefixCost;
         const userBudget = Math.floor(textBudget / 2);
         const assistantBudget = textBudget - userBudget;
@@ -242,9 +207,7 @@ export function makeCompactionDigest(
   selected.push(...selectedPairs);
   const result = `${DIGEST_HEADER}${selected.join("\n\n")}\n${DIGEST_OMISSION}`;
   if (codepoints(result).length > maxCodepoints) {
-    throw new Error(
-      "Compaction output budget is too small for a truthful labeled digest",
-    );
+    throw new Error("Compaction output budget is too small for a truthful labeled digest");
   }
   return result;
 }

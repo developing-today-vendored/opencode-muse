@@ -11,27 +11,20 @@ function runProviderListProbe(modelRows: string[]) {
   mkdirSync(binDirectory);
 
   const fakeOpenCode = join(binDirectory, "opencode");
-  writeFileSync(
-    fakeOpenCode,
-    "#!/bin/sh\nprintf '%s\\n' \"$MUSE_TEST_MODEL_ROWS\"\n",
-  );
+  writeFileSync(fakeOpenCode, "#!/bin/sh\nprintf '%s\\n' \"$MUSE_TEST_MODEL_ROWS\"\n");
   chmodSync(fakeOpenCode, 0o755);
 
-  const result = spawnSync(
-    "bash",
-    [repositoryPath("test/probes/provider-list-smoke.sh")],
-    {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        PATH: `${binDirectory}:${process.env.PATH ?? ""}`,
-        TMPDIR: directory,
-        MUSE_TEST_MODEL_ROWS: modelRows.join("\n"),
-        OPENCODE_MUSE_MODELS_TIMEOUT: "5s",
-      },
-      timeout: 10_000,
+  const result = spawnSync("bash", [repositoryPath("test/probes/provider-list-smoke.sh")], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${binDirectory}:${process.env.PATH ?? ""}`,
+      TMPDIR: directory,
+      MUSE_TEST_MODEL_ROWS: modelRows.join("\n"),
+      OPENCODE_MUSE_MODELS_TIMEOUT: "5s",
     },
-  );
+    timeout: 10_000,
+  });
 
   return result;
 }
@@ -43,9 +36,7 @@ test("provider-list smoke rejects OpenRouter Muse model rows without the Muse pr
 });
 
 test("provider-list smoke accepts rows from the Muse provider", () => {
-  const result = runProviderListProbe([
-    "muse/muse-profile-tbh-model-muse-spark-1.3",
-  ]);
+  const result = runProviderListProbe(["muse/muse-profile-tbh-model-muse-spark-1.3"]);
 
   expect(result.status).toBe(0);
 });

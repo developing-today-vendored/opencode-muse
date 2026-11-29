@@ -17,24 +17,9 @@ import {
   MspStartupTimeoutError,
   MspTransportError,
 } from "../errors.js";
-import {
-  MspClient,
-  type MspConnectionLike,
-  type MspNotification,
-  type MspServerRequest,
-} from "./client.js";
-import {
-  ApprovalExchange,
-  conversationalChoices,
-  selectApprovalChoiceId,
-  type ApprovalVerdict,
-} from "./approvals.js";
-import {
-  UserInputExchange,
-  validUserInputAnswers,
-  type UserInputAnswer,
-  type UserInputVerdict,
-} from "./user-input.js";
+import { MspClient, type MspConnectionLike, type MspNotification, type MspServerRequest } from "./client.js";
+import { ApprovalExchange, conversationalChoices, selectApprovalChoiceId, type ApprovalVerdict } from "./approvals.js";
+import { UserInputExchange, validUserInputAnswers, type UserInputAnswer, type UserInputVerdict } from "./user-input.js";
 
 export interface MspHostRuntime {
   connection: MspConnectionLike;
@@ -44,9 +29,7 @@ export interface MspHostRuntime {
 }
 
 export interface MspHandshakeLike {
-  initialize(
-    params: Parameters<MspHandshake["initialize"]>[0],
-  ): Promise<MspHostRuntime>;
+  initialize(params: Parameters<MspHandshake["initialize"]>[0]): Promise<MspHostRuntime>;
   close(): Promise<unknown>;
 }
 
@@ -61,9 +44,7 @@ export interface MspHostOptions {
   shutdownTimeoutMs?: number;
   clientInfo?: { name: string; version: string };
   capabilities?: Parameters<MspHandshake["initialize"]>[0]["capabilities"];
-  onServerRequest?: (
-    request: MspServerRequest,
-  ) => Promise<Record<string, unknown>>;
+  onServerRequest?: (request: MspServerRequest) => Promise<Record<string, unknown>>;
   approvalTimeoutMs?: number;
   onApprovalParked?: (info: { museTurnId: string; approvalId: string }) => void;
   onApprovalUnparked?: (approvalId: string) => void;
@@ -80,9 +61,7 @@ export interface MspHostExit {
   retry?: string;
 }
 
-function defaultHandshake(
-  options: SpawnMspConnectionOptions,
-): MspHandshakeLike {
+function defaultHandshake(options: SpawnMspConnectionOptions): MspHandshakeLike {
   const handshake = spawnMspConnection(options);
   return {
     async initialize(params) {
@@ -104,10 +83,8 @@ function sanitizeExit(value: unknown): MspHostExit {
   const safe: MspHostExit = {
     kind: typeof record.kind === "string" ? record.kind : "unknown",
   };
-  if (typeof record.exitCode === "number" || record.exitCode === null)
-    safe.exitCode = record.exitCode;
-  if (typeof record.exitSignal === "string" || record.exitSignal === null)
-    safe.exitSignal = record.exitSignal;
+  if (typeof record.exitCode === "number" || record.exitCode === null) safe.exitCode = record.exitCode;
+  if (typeof record.exitSignal === "string" || record.exitSignal === null) safe.exitSignal = record.exitSignal;
   if (typeof record.retry === "string") safe.retry = record.retry;
   // Deliberately omit stderrTail, raw messages, and arbitrary child properties.
   return safe;
@@ -118,9 +95,7 @@ const SCHEMA_FINGERPRINT_PATTERN = /^sha256:[0-9a-f]{64}$/;
 /** Envelope schema versions this plugin speaks. The SDK documents version 1 as long-lived. */
 const SUPPORTED_SCHEMA_VERSION = 1;
 
-function readSchemaInfo(
-  value: unknown,
-): { fingerprint: string; version?: unknown } | undefined {
+function readSchemaInfo(value: unknown): { fingerprint: string; version?: unknown } | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const record = value as { fingerprint?: unknown; version?: unknown };
   if (typeof record.fingerprint !== "string") return undefined;
@@ -132,10 +107,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return Promise.race([
     promise,
     new Promise<T>((_resolve, reject) => {
-      timer = setTimeout(
-        () => reject(new MspStartupTimeoutError(timeoutMs)),
-        timeoutMs,
-      );
+      timer = setTimeout(() => reject(new MspStartupTimeoutError(timeoutMs)), timeoutMs);
     }),
   ]).finally(() => {
     if (timer !== undefined) clearTimeout(timer);
@@ -211,10 +183,7 @@ export class MspHost {
       : new Promise(() => {});
   }
 
-  static async start(
-    options: MspHostOptions = {},
-    dependencies: MspHostDependencies = {},
-  ): Promise<MspHost> {
+  static async start(options: MspHostOptions = {}, dependencies: MspHostDependencies = {}): Promise<MspHost> {
     const spawnOptions: SpawnMspConnectionOptions = {
       command: options.museBin ?? "muse",
       args: options.args,
@@ -225,9 +194,7 @@ export class MspHost {
     };
     let handshake: MspHandshakeLike;
     try {
-      handshake = (dependencies.createHandshake ?? defaultHandshake)(
-        spawnOptions,
-      );
+      handshake = (dependencies.createHandshake ?? defaultHandshake)(spawnOptions);
     } catch {
       throw new MspHostStartError("spawn-failed");
     }
@@ -248,36 +215,23 @@ export class MspHost {
       if (
         schema === undefined ||
         !SCHEMA_FINGERPRINT_PATTERN.test(schema.fingerprint) ||
-        (schema.version !== undefined &&
-          schema.version !== SUPPORTED_SCHEMA_VERSION)
+        (schema.version !== undefined && schema.version !== SUPPORTED_SCHEMA_VERSION)
       ) {
         await closeQuietly(runtime.close.bind(runtime));
-        throw new MspSchemaMismatchError(
-          EXPECTED_SCHEMA_FINGERPRINT,
-          servedFingerprint,
-        );
+        throw new MspSchemaMismatchError(EXPECTED_SCHEMA_FINGERPRINT, servedFingerprint);
       }
-      return new MspHost(
-        runtime,
-        options,
-        checkServedFingerprint(schema.fingerprint),
-      );
+      return new MspHost(runtime, options, checkServedFingerprint(schema.fingerprint));
     } catch (error) {
       if (error instanceof MspSchemaMismatchError) throw error;
       if (error instanceof MspStartupTimeoutError) {
-        void initializing
-          .then((runtime) => closeQuietly(runtime.close.bind(runtime)))
-          .catch(() => {});
+        void initializing.then((runtime) => closeQuietly(runtime.close.bind(runtime))).catch(() => {});
         await closeQuietly(handshake.close.bind(handshake));
         throw error;
       }
       await closeQuietly(handshake.close.bind(handshake));
-      if (error instanceof MspError)
-        throw new MspInitializeRejectedError(error.code, error.kind);
+      if (error instanceof MspError) throw new MspInitializeRejectedError(error.code, error.kind);
       if (error instanceof SdkHostStartError) {
-        throw new MspHostStartError(
-          error.failure.kind === "spawnFailed" ? "spawn-failed" : "host-exited",
-        );
+        throw new MspHostStartError(error.failure.kind === "spawnFailed" ? "spawn-failed" : "host-exited");
       }
       throw new MspHostStartError("unknown");
     }
@@ -297,13 +251,10 @@ export class MspHost {
     paramsWithCommandId: Record<string, unknown> & { commandId: string },
   ): Promise<TResult> {
     if (this.state !== "open") return Promise.reject(new MspHostClosedError());
-    return this.client
-      .command<TResult>(method, paramsWithCommandId)
-      .catch((error: unknown) => {
-        if (error instanceof MspCommandTimeoutError)
-          void this.close().catch(() => {});
-        throw error;
-      });
+    return this.client.command<TResult>(method, paramsWithCommandId).catch((error: unknown) => {
+      if (error instanceof MspCommandTimeoutError) void this.close().catch(() => {});
+      throw error;
+    });
   }
 
   request<TResult extends object = Record<string, unknown>>(
@@ -314,22 +265,14 @@ export class MspHost {
     return this.client.request<TResult>(method, params);
   }
 
-  subscribe(
-    sessionId: string,
-    after?: string,
-    signal?: AbortSignal,
-  ): AsyncIterable<MspNotification> {
+  subscribe(sessionId: string, after?: string, signal?: AbortSignal): AsyncIterable<MspNotification> {
     if (this.state !== "open") throw new MspHostClosedError();
     return this.client.subscribe(sessionId, after, signal);
   }
 
-  private async handleServerRequest(
-    request: MspServerRequest,
-  ): Promise<Record<string, unknown>> {
-    if (request.method === "approval/request")
-      return this.handleApprovalRequest(request.params);
-    if (request.method === "userInput/request")
-      return this.handleUserInputRequest(request.params);
+  private async handleServerRequest(request: MspServerRequest): Promise<Record<string, unknown>> {
+    if (request.method === "approval/request") return this.handleApprovalRequest(request.params);
+    if (request.method === "userInput/request") return this.handleUserInputRequest(request.params);
     // Mirror the SDK's own client: answered methods ack with {}; every other
     // server-request method keeps the bare-connection -32601.
     throw new MspError({
@@ -339,9 +282,7 @@ export class MspHost {
     });
   }
 
-  private async handleApprovalRequest(
-    params: Record<string, unknown> | undefined,
-  ): Promise<Record<string, unknown>> {
+  private async handleApprovalRequest(params: Record<string, unknown> | undefined): Promise<Record<string, unknown>> {
     let verdict: ApprovalVerdict;
     try {
       const pending = this.approvals.requestApproval(params);
@@ -369,15 +310,11 @@ export class MspHost {
     // including a stale or invented id — falls through to the interrupt path.
     const choiceId =
       "choiceId" in verdict
-        ? conversationalChoices(stage.availableChoices).some(
-            (choice) => choice.choiceId === verdict.choiceId,
-          )
+        ? conversationalChoices(stage.availableChoices).some((choice) => choice.choiceId === verdict.choiceId)
           ? verdict.choiceId
           : null
         : (selectApprovalChoiceId(stage.availableChoices, verdict.approved) ??
-          (verdict.approved
-            ? selectApprovalChoiceId(stage.availableChoices, false)
-            : null));
+          (verdict.approved ? selectApprovalChoiceId(stage.availableChoices, false) : null));
     try {
       if (choiceId !== null) {
         await this.command("approval/decide", {
@@ -405,9 +342,7 @@ export class MspHost {
     return {};
   }
 
-  private async handleUserInputRequest(
-    params: Record<string, unknown> | undefined,
-  ): Promise<Record<string, unknown>> {
+  private async handleUserInputRequest(params: Record<string, unknown> | undefined): Promise<Record<string, unknown>> {
     let verdict: UserInputVerdict;
     try {
       verdict = await this.userInput.requestUserInput(params);
@@ -422,10 +357,7 @@ export class MspHost {
     // sending. Anything else — invented labels, timeouts, explicit cancels —
     // fails closed via userInput/cancel rather than answering.
     try {
-      if (
-        "answers" in verdict &&
-        validUserInputAnswers(stage.questions, verdict.answers)
-      ) {
+      if ("answers" in verdict && validUserInputAnswers(stage.questions, verdict.answers)) {
         await this.command("userInput/answer", {
           commandId: this.client.mintCommandId(),
           sessionId: stage.sessionId,
@@ -437,10 +369,7 @@ export class MspHost {
           commandId: this.client.mintCommandId(),
           sessionId: stage.sessionId,
           userInputId: stage.userInputId,
-          reason:
-            "timedOut" in verdict
-              ? "conversational answer timed out"
-              : "cancelled",
+          reason: "timedOut" in verdict ? "conversational answer timed out" : "cancelled",
         });
       }
     } catch {

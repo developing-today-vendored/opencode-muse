@@ -46,21 +46,11 @@ describe("Conversational userInput rendering", () => {
 
 describe("Conversational userInput matching", () => {
   test("userInput.matchesLetterNumberAndName", () => {
-    expect(matchConversationalChoice(COLOR_QUESTION.options, "b")?.label).toBe(
-      "Red",
-    );
-    expect(matchConversationalChoice(COLOR_QUESTION.options, "3")?.label).toBe(
-      "Cyan",
-    );
-    expect(
-      matchConversationalChoice(COLOR_QUESTION.options, "C Cyan")?.label,
-    ).toBe("Cyan");
-    expect(
-      matchConversationalChoice(COLOR_QUESTION.options, "yes") ?? null,
-    ).toBeNull();
-    expect(
-      matchConversationalChoice(COLOR_QUESTION.options, "Yellow") ?? null,
-    ).toBeNull();
+    expect(matchConversationalChoice(COLOR_QUESTION.options, "b")?.label).toBe("Red");
+    expect(matchConversationalChoice(COLOR_QUESTION.options, "3")?.label).toBe("Cyan");
+    expect(matchConversationalChoice(COLOR_QUESTION.options, "C Cyan")?.label).toBe("Cyan");
+    expect(matchConversationalChoice(COLOR_QUESTION.options, "yes") ?? null).toBeNull();
+    expect(matchConversationalChoice(COLOR_QUESTION.options, "Yellow") ?? null).toBeNull();
   });
 
   test("userInput.detectsMultiSelect", () => {
@@ -76,38 +66,16 @@ describe("Conversational userInput matching", () => {
 describe("Conversational userInput validation", () => {
   const questions = [COLOR_QUESTION];
   test("userInput.acceptsExactOfferedLabels", () => {
-    expect(
-      validUserInputAnswers(questions, [
-        { questionId: "q-color", selectedLabel: "Blue" },
-      ]),
-    ).toBe(true);
+    expect(validUserInputAnswers(questions, [{ questionId: "q-color", selectedLabel: "Blue" }])).toBe(true);
   });
 
   test("userInput.rejectsInventedLabelsUnknownQuestionsAndEmpties", () => {
-    expect(
-      validUserInputAnswers(questions, [
-        { questionId: "q-color", selectedLabel: "Teal" },
-      ]),
-    ).toBe(false);
-    expect(
-      validUserInputAnswers(questions, [
-        { questionId: "q-nope", selectedLabel: "Blue" },
-      ]),
-    ).toBe(false);
+    expect(validUserInputAnswers(questions, [{ questionId: "q-color", selectedLabel: "Teal" }])).toBe(false);
+    expect(validUserInputAnswers(questions, [{ questionId: "q-nope", selectedLabel: "Blue" }])).toBe(false);
     expect(validUserInputAnswers(questions, [])).toBe(false);
-    expect(validUserInputAnswers(questions, [{ questionId: "q-color" }])).toBe(
-      false,
-    );
-    expect(
-      validUserInputAnswers(questions, [
-        { questionId: "q-color", selectedLabels: ["Blue", "Blue"] },
-      ]),
-    ).toBe(false);
-    expect(
-      validUserInputAnswers(questions, [
-        { questionId: "q-color", selectedLabels: ["Blue", "Teal"] },
-      ]),
-    ).toBe(false);
+    expect(validUserInputAnswers(questions, [{ questionId: "q-color" }])).toBe(false);
+    expect(validUserInputAnswers(questions, [{ questionId: "q-color", selectedLabels: ["Blue", "Blue"] }])).toBe(false);
+    expect(validUserInputAnswers(questions, [{ questionId: "q-color", selectedLabels: ["Blue", "Teal"] }])).toBe(false);
   });
 });
 
@@ -131,11 +99,7 @@ describe("Conversational userInput exchange", () => {
     const pending = exchange.requestUserInput(params());
     expect(exchange.noteVerdictAttempt("ui_1")).toBe(0);
     expect(exchange.noteVerdictAttempt("ui_1")).toBe(1);
-    expect(
-      exchange.settleAnswer("ui_1", [
-        { questionId: "q-color", selectedLabel: "Blue" },
-      ]),
-    ).toBe(true);
+    expect(exchange.settleAnswer("ui_1", [{ questionId: "q-color", selectedLabel: "Blue" }])).toBe(true);
     const verdict = await pending;
     expect(verdict).toMatchObject({
       answers: [{ questionId: "q-color", selectedLabel: "Blue" }],
@@ -147,15 +111,11 @@ describe("Conversational userInput exchange", () => {
     const exchange = new UserInputExchange({ timeoutMs: 50 });
     void exchange.requestUserInput(params("ui_1"));
     void exchange.requestUserInput(params("ui_2"));
-    expect(
-      exchange.describePending().map((entry) => entry.userInputId),
-    ).toEqual(["ui_1", "ui_2"]);
+    expect(exchange.describePending().map((entry) => entry.userInputId)).toEqual(["ui_1", "ui_2"]);
   });
 
   test("userInput.rejectsMalformedRequests", () => {
     const exchange = new UserInputExchange({ timeoutMs: 50 });
-    return expect(exchange.requestUserInput({})).rejects.toThrow(
-      "unroutable-user-input-request",
-    );
+    return expect(exchange.requestUserInput({})).rejects.toThrow("unroutable-user-input-request");
   });
 });

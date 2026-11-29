@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { LanguageModelV3Prompt } from "@ai-sdk/provider";
-import {
-  PDF_STAGING_DIR,
-  createPdfStager,
-  purgePdfStaging,
-  type PdfFileSystem,
-} from "../../src/msp/pdf.js";
+import { PDF_STAGING_DIR, createPdfStager, purgePdfStaging, type PdfFileSystem } from "../../src/msp/pdf.js";
 import { extractTurnInput } from "../../src/model/prompt.js";
 
 function fakeFs(): PdfFileSystem & {
@@ -20,20 +15,14 @@ function fakeFs(): PdfFileSystem & {
     files,
     chmodCalls,
     rmCalls,
-    async mkdir(
-      _dir: string,
-      _opts?: { recursive?: boolean },
-    ): Promise<void> {},
+    async mkdir(_dir: string, _opts?: { recursive?: boolean }): Promise<void> {},
     async writeFile(path: string, data: Uint8Array): Promise<void> {
       files.set(path, data);
     },
     async chmod(path: string, _mode: number): Promise<void> {
       chmodCalls.push(path);
     },
-    async rm(
-      path: string,
-      _opts?: { recursive?: boolean; force?: boolean },
-    ): Promise<void> {
+    async rm(path: string, _opts?: { recursive?: boolean; force?: boolean }): Promise<void> {
       rmCalls.push(path);
       for (const key of [...files.keys()]) {
         if (key === path || key.startsWith(`${path}/`)) files.delete(key);
@@ -54,12 +43,7 @@ describe("PDF workspace staging (#33)", () => {
   test("stage.savesUuidPdfAndLabelsTheTurn", async () => {
     const fs = fakeFs();
     const stage = createPdfStager("/ws", fs);
-    const result = await extractTurnInput(
-      pdfPart(Uint8Array.from([1, 2, 3])),
-      [],
-      [],
-      { stagePdfAttachment: stage },
-    );
+    const result = await extractTurnInput(pdfPart(Uint8Array.from([1, 2, 3])), [], [], { stagePdfAttachment: stage });
 
     expect(result.ok).toBe(true);
     const paths = [...fs.files.keys()];
@@ -92,12 +76,7 @@ describe("PDF workspace staging (#33)", () => {
       throw new Error("EACCES");
     };
     const stage = createPdfStager("/ws", fs);
-    const result = await extractTurnInput(
-      pdfPart(Uint8Array.from([1])),
-      [],
-      [],
-      { stagePdfAttachment: stage },
-    );
+    const result = await extractTurnInput(pdfPart(Uint8Array.from([1])), [], [], { stagePdfAttachment: stage });
 
     expect(result).toMatchObject({
       ok: false,

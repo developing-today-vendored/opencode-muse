@@ -10,26 +10,14 @@ import {
 } from "../../src/model/prompt.js";
 import { fingerprintTranscript } from "../../src/session/fingerprint.js";
 
-const userText = (text: string) =>
-  ({ role: "user", content: [{ type: "text", text }] }) as const;
-const assistantText = (text: string) =>
-  ({ role: "assistant", content: [{ type: "text", text }] }) as const;
+const userText = (text: string) => ({ role: "user", content: [{ type: "text", text }] }) as const;
+const assistantText = (text: string) => ({ role: "assistant", content: [{ type: "text", text }] }) as const;
 
 describe("Muse prompt extraction", () => {
   test("prompt.sendsOnlyTheNewUserMessageInsteadOfReplayingHistory", async () => {
-    const previous = [
-      userText("old request"),
-      assistantText("old response"),
-    ] as unknown as LanguageModelV3Prompt;
-    const current = [
-      ...previous,
-      userText("new request"),
-    ] as unknown as LanguageModelV3Prompt;
-    const result = await extractTurnInput(
-      current,
-      fingerprintVisibleTranscript(previous),
-      [],
-    );
+    const previous = [userText("old request"), assistantText("old response")] as unknown as LanguageModelV3Prompt;
+    const current = [...previous, userText("new request")] as unknown as LanguageModelV3Prompt;
+    const result = await extractTurnInput(current, fingerprintVisibleTranscript(previous), []);
 
     expect(result).toMatchObject({
       ok: true,
@@ -54,20 +42,13 @@ describe("Muse prompt extraction", () => {
   });
 
   test("prompt.rejectsSameLengthHistoryEditsAsDivergence", async () => {
-    const previous = [
-      userText("before"),
-      assistantText("response"),
-    ] as unknown as LanguageModelV3Prompt;
+    const previous = [userText("before"), assistantText("response")] as unknown as LanguageModelV3Prompt;
     const changed = [
       userText("edited"),
       assistantText("response"),
       userText("new request"),
     ] as unknown as LanguageModelV3Prompt;
-    const result = await extractTurnInput(
-      changed,
-      fingerprintVisibleTranscript(previous),
-      [],
-    );
+    const result = await extractTurnInput(changed, fingerprintVisibleTranscript(previous), []);
     expect(result).toMatchObject({
       ok: false,
       error: { code: "transcript-diverged" },
@@ -79,9 +60,7 @@ describe("Muse prompt extraction", () => {
       { role: "system", content: "volatile hidden system instructions" },
       userText("new request"),
     ] as unknown as LanguageModelV3Prompt;
-    const context: ContextFragment[] = [
-      { label: "OpenCode agent instructions", text: "Use concise responses." },
-    ];
+    const context: ContextFragment[] = [{ label: "OpenCode agent instructions", text: "Use concise responses." }];
     const result = await extractTurnInput(prompt, [], context);
 
     expect(result).toMatchObject({
@@ -94,20 +73,12 @@ describe("Muse prompt extraction", () => {
         { type: "text", text: "new request" },
       ],
     });
-    expect(JSON.stringify(result)).not.toContain(
-      "volatile hidden system instructions",
-    );
+    expect(JSON.stringify(result)).not.toContain("volatile hidden system instructions");
   });
 
   test("prompt.doesNotStartATurnFromContextAlone", async () => {
-    const prompt = [
-      { role: "user", content: [] },
-    ] as unknown as LanguageModelV3Prompt;
-    const result = await extractTurnInput(
-      prompt,
-      [],
-      [{ label: "Agent", text: "Use terse answers." }],
-    );
+    const prompt = [{ role: "user", content: [] }] as unknown as LanguageModelV3Prompt;
+    const result = await extractTurnInput(prompt, [], [{ label: "Agent", text: "Use terse answers." }]);
     expect(result).toMatchObject({
       ok: false,
       error: { code: "no-new-user-input" },
@@ -164,9 +135,7 @@ describe("Muse prompt extraction", () => {
     const audio = [
       {
         role: "user",
-        content: [
-          { type: "file", mediaType: "audio/wav", data: Uint8Array.from([1]) },
-        ],
+        content: [{ type: "file", mediaType: "audio/wav", data: Uint8Array.from([1]) }],
       },
     ] as unknown as LanguageModelV3Prompt;
     const pdf = [
@@ -184,15 +153,14 @@ describe("Muse prompt extraction", () => {
     const large = [
       {
         role: "user",
-        content: [
-          { type: "file", mediaType: "image/png", data: new Uint8Array(9) },
-        ],
+        content: [{ type: "file", mediaType: "image/png", data: new Uint8Array(9) }],
       },
     ] as unknown as LanguageModelV3Prompt;
 
-    expect(
-      await extractTurnInput(remote, [], [], { maxMediaBytes: 8 }),
-    ).toMatchObject({ ok: false, error: { code: "remote-media" } });
+    expect(await extractTurnInput(remote, [], [], { maxMediaBytes: 8 })).toMatchObject({
+      ok: false,
+      error: { code: "remote-media" },
+    });
     expect(await extractTurnInput(audio, [], [])).toMatchObject({
       ok: false,
       error: { code: "unsupported-media", mediaType: "audio/wav" },
@@ -201,22 +169,18 @@ describe("Muse prompt extraction", () => {
       ok: false,
       error: { code: "unsupported-media", mediaType: "application/pdf" },
     });
-    expect(
-      await extractTurnInput(large, [], [], { maxMediaBytes: 8 }),
-    ).toMatchObject({ ok: false, error: { code: "media-too-large" } });
+    expect(await extractTurnInput(large, [], [], { maxMediaBytes: 8 })).toMatchObject({
+      ok: false,
+      error: { code: "media-too-large" },
+    });
   });
 
   test("prompt.preflightCancellationStopsBeforeReturningAnyTurnInput", async () => {
     const controller = new AbortController();
     controller.abort();
-    const result = await extractTurnInput(
-      [userText("cancelled")] as unknown as LanguageModelV3Prompt,
-      [],
-      [],
-      {
-        signal: controller.signal,
-      } as never,
-    );
+    const result = await extractTurnInput([userText("cancelled")] as unknown as LanguageModelV3Prompt, [], [], {
+      signal: controller.signal,
+    } as never);
     expect(result).toMatchObject({ ok: false, error: { code: "aborted" } });
   });
 
@@ -224,9 +188,7 @@ describe("Muse prompt extraction", () => {
     const prompt = [
       {
         role: "user",
-        content: [
-          { type: "file", mediaType: "image/png", data: "not base64 secret" },
-        ],
+        content: [{ type: "file", mediaType: "image/png", data: "not base64 secret" }],
       },
     ] as unknown as LanguageModelV3Prompt;
     const result = await extractTurnInput(prompt, [], []);
@@ -289,9 +251,10 @@ describe("Muse prompt extraction", () => {
       ok: false,
       error: { code: "unsupported-response-format" },
     });
-    expect(
-      validateModelOptions({ toolChoice: { type: "tool", toolName: "shell" } }),
-    ).toMatchObject({ ok: false, error: { code: "required-opencode-tool" } });
+    expect(validateModelOptions({ toolChoice: { type: "tool", toolName: "shell" } })).toMatchObject({
+      ok: false,
+      error: { code: "required-opencode-tool" },
+    });
   });
 
   test("prompt.fingerprintIncludesOrderedVisibleHistoryButNotSystemBoilerplate", async () => {
@@ -305,21 +268,13 @@ describe("Muse prompt extraction", () => {
       userText("same"),
       assistantText("answer"),
     ] as unknown as LanguageModelV3Prompt;
-    expect(fingerprintVisibleTranscript(first)).toEqual(
-      fingerprintVisibleTranscript(second),
-    );
+    expect(fingerprintVisibleTranscript(first)).toEqual(fingerprintVisibleTranscript(second));
   });
 
   test("prompt.fingerprintNormalizesUnicodeAndLineEndings", async () => {
-    const composed = [
-      userText("café\nnext line"),
-    ] as unknown as LanguageModelV3Prompt;
-    const decomposed = [
-      userText("cafe\u0301\r\nnext line"),
-    ] as unknown as LanguageModelV3Prompt;
-    expect(fingerprintVisibleTranscript(composed)).toEqual(
-      fingerprintVisibleTranscript(decomposed),
-    );
+    const composed = [userText("café\nnext line")] as unknown as LanguageModelV3Prompt;
+    const decomposed = [userText("cafe\u0301\r\nnext line")] as unknown as LanguageModelV3Prompt;
+    expect(fingerprintVisibleTranscript(composed)).toEqual(fingerprintVisibleTranscript(decomposed));
   });
 
   test("prompt.fingerprintExcludesReasoningAndToolTraffic", async () => {
@@ -353,19 +308,12 @@ describe("Muse prompt extraction", () => {
         ],
       },
     ] as unknown as LanguageModelV3Prompt;
-    expect(fingerprintVisibleTranscript(first)).toEqual(
-      fingerprintVisibleTranscript(second),
-    );
+    expect(fingerprintVisibleTranscript(first)).toEqual(fingerprintVisibleTranscript(second));
   });
 
   test("prompt.andSessionRegistryShareOneVisibleTranscriptFingerprintAlgorithm", async () => {
-    const prompt = [
-      userText("same line\r\nnext line"),
-      assistantText("answer"),
-    ] as unknown as LanguageModelV3Prompt;
-    expect(fingerprintVisibleTranscript(prompt)).toEqual(
-      fingerprintTranscript(prompt),
-    );
+    const prompt = [userText("same line\r\nnext line"), assistantText("answer")] as unknown as LanguageModelV3Prompt;
+    expect(fingerprintVisibleTranscript(prompt)).toEqual(fingerprintTranscript(prompt));
   });
 
   test("prompt.extractsToolApprovalResponsesFromUserMessages", async () => {
@@ -382,23 +330,13 @@ describe("Muse prompt extraction", () => {
         ],
       },
     ] as unknown as LanguageModelV3Prompt;
-    expect(extractApprovalResponses(prompt)).toEqual([
-      { approvalId: "approval-1", approved: true },
-    ]);
+    expect(extractApprovalResponses(prompt)).toEqual([{ approvalId: "approval-1", approved: true }]);
   });
 
   test("prompt.peekSlicesFreshTextLikeExtraction", () => {
-    const previous = [
-      userText("old request"),
-      assistantText("old response"),
-    ] as unknown as LanguageModelV3Prompt;
-    const current = [
-      ...previous,
-      userText("a"),
-    ] as unknown as LanguageModelV3Prompt;
-    expect(
-      latestUserText(current, fingerprintVisibleTranscript(previous)),
-    ).toBe("a");
+    const previous = [userText("old request"), assistantText("old response")] as unknown as LanguageModelV3Prompt;
+    const current = [...previous, userText("a")] as unknown as LanguageModelV3Prompt;
+    expect(latestUserText(current, fingerprintVisibleTranscript(previous))).toBe("a");
   });
 
   test("prompt.peekTakesOnlyTheLastUserMessage", () => {
@@ -412,9 +350,7 @@ describe("Muse prompt extraction", () => {
       assistantText("fetching"),
       userText("B"),
     ] as unknown as LanguageModelV3Prompt;
-    expect(
-      latestUserText(current, fingerprintVisibleTranscript(previous)),
-    ).toBe("B");
+    expect(latestUserText(current, fingerprintVisibleTranscript(previous))).toBe("B");
   });
 
   test("prompt.peekFallsBackToTheFinalUserTurnWithoutHistory", () => {
@@ -427,20 +363,10 @@ describe("Muse prompt extraction", () => {
   });
 
   test("prompt.peekReturnsEmptyWhenNothingNewWasSaid", () => {
-    const previous = [
-      userText("old request"),
-      assistantText("old response"),
-    ] as unknown as LanguageModelV3Prompt;
-    expect(
-      latestUserText(previous, fingerprintVisibleTranscript(previous)),
-    ).toBe("");
-    const diverged = [
-      userText("edited"),
-      assistantText("old response"),
-    ] as unknown as LanguageModelV3Prompt;
-    expect(
-      latestUserText(diverged, fingerprintVisibleTranscript(previous)),
-    ).toBe("");
+    const previous = [userText("old request"), assistantText("old response")] as unknown as LanguageModelV3Prompt;
+    expect(latestUserText(previous, fingerprintVisibleTranscript(previous))).toBe("");
+    const diverged = [userText("edited"), assistantText("old response")] as unknown as LanguageModelV3Prompt;
+    expect(latestUserText(diverged, fingerprintVisibleTranscript(previous))).toBe("");
   });
 
   test("prompt.peekSkipsNonTextParts", () => {

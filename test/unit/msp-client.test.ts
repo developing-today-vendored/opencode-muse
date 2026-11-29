@@ -29,9 +29,7 @@ describe("MspClient", () => {
       input: [{ type: "text", text: "probe" }],
     });
 
-    const request = transport.requests.find(
-      (item) => item.method === "turn/start",
-    );
+    const request = transport.requests.find((item) => item.method === "turn/start");
     expect(request?.params?.commandId).toBe(commandId);
     expect(result).toEqual({});
   });
@@ -52,24 +50,16 @@ describe("MspClient", () => {
         input: [{ type: "text", text: "different" }],
       }),
     ).rejects.toBeInstanceOf(MspProtocolError);
-    expect(
-      transport.requests.filter((request) => request.method === "turn/start"),
-    ).toHaveLength(1);
+    expect(transport.requests.filter((request) => request.method === "turn/start")).toHaveLength(1);
   });
 
   test("mspClient.replaysAfterCursorAndFiltersNotificationsBySession", async () => {
     const { client, transport } = clientWith(
-      new FakeMspTransport((request) =>
-        request.method === "view/subscribe" ? { viewCursor: "head" } : {},
-      ),
+      new FakeMspTransport((request) => (request.method === "view/subscribe" ? { viewCursor: "head" } : {})),
     );
-    const iterator = client
-      .subscribe("ses_a", "cursor-1")
-      [Symbol.asyncIterator]();
+    const iterator = client.subscribe("ses_a", "cursor-1")[Symbol.asyncIterator]();
     const first = iterator.next();
-    await transport.waitForRequest(
-      (request) => request.method === "view/subscribe",
-    );
+    await transport.waitForRequest((request) => request.method === "view/subscribe");
     transport.notify("future/additiveEvent", {
       sessionId: "ses_other",
       value: 1,
@@ -82,10 +72,7 @@ describe("MspClient", () => {
 
     const event = await first;
     const next = await iterator.next();
-    expect(
-      transport.requests.find((request) => request.method === "view/subscribe")
-        ?.params,
-    ).toEqual({
+    expect(transport.requests.find((request) => request.method === "view/subscribe")?.params).toEqual({
       sessionId: "ses_a",
       after: "cursor-1",
     });
@@ -105,18 +92,14 @@ describe("MspClient", () => {
     transport.notify("turn/started", { sessionId: "ses_a", turnId: "turn-1" });
 
     expect((await next).value?.method).toBe("turn/started");
-    expect(
-      transport.requests.some((request) => request.method === "view/subscribe"),
-    ).toBe(false);
+    expect(transport.requests.some((request) => request.method === "view/subscribe")).toBe(false);
     await iterator.return?.();
   });
 
   test("mspClient.abortStopsOnlyThatSubscription", async () => {
     const { client, transport } = clientWith();
     const abort = new AbortController();
-    const iterator = client
-      .subscribe("ses_a", undefined, abort.signal)
-      [Symbol.asyncIterator]();
+    const iterator = client.subscribe("ses_a", undefined, abort.signal)[Symbol.asyncIterator]();
     const pending = iterator.next();
     abort.abort();
 
@@ -133,9 +116,7 @@ describe("MspClient", () => {
     expect(client.protocolFailure).toBeInstanceOf(MspProtocolError);
     expect(client.protocolFailure?.message).not.toContain("do-not-log");
     expect(client.isClosed).toBe(true);
-    await expect(
-      client.subscribe("ses_a")[Symbol.asyncIterator]().next(),
-    ).rejects.toBeInstanceOf(MspProtocolError);
+    await expect(client.subscribe("ses_a")[Symbol.asyncIterator]().next()).rejects.toBeInstanceOf(MspProtocolError);
   });
 
   test("mspClient.reusesTypedCommandIdsForSessionLifecycleCommands", async () => {
@@ -167,9 +148,7 @@ describe("MspClient", () => {
         commandId: string;
       } & Record<string, unknown>),
     ).rejects.toBeInstanceOf(MspProtocolError);
-    expect(
-      transport.requests.some((request) => request.method === "turn/start"),
-    ).toBe(false);
+    expect(transport.requests.some((request) => request.method === "turn/start")).toBe(false);
   });
 
   test("mspClient.closeSanitizesUnderlyingTransportErrors", async () => {

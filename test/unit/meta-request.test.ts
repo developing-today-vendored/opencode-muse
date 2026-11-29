@@ -1,13 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { LanguageModelV3Prompt } from "@ai-sdk/provider";
-import {
-  classifyMetaRequest,
-  makeCompactionDigest,
-  makeLocalTitle,
-} from "../../src/model/meta.js";
+import { classifyMetaRequest, makeCompactionDigest, makeLocalTitle } from "../../src/model/meta.js";
 
-const prompt = (messages: Array<Record<string, unknown>>) =>
-  messages as unknown as LanguageModelV3Prompt;
+const prompt = (messages: Array<Record<string, unknown>>) => messages as unknown as LanguageModelV3Prompt;
 
 describe("local meta-request handling", () => {
   test("meta.classifiesExplicitKindsBeforeInspectingPromptShape", () => {
@@ -17,9 +12,7 @@ describe("local meta-request handling", () => {
     ]);
     expect(classifyMetaRequest("title", titleShapedAgentPrompt)).toBe("title");
     expect(classifyMetaRequest("compaction", prompt([]))).toBe("compaction");
-    expect(classifyMetaRequest("primary", titleShapedAgentPrompt)).toBe(
-      "agent",
-    );
+    expect(classifyMetaRequest("primary", titleShapedAgentPrompt)).toBe("agent");
   });
 
   test("meta.recognizesOnlyNarrowTitleAndCompactionPromptShapesWithoutHookMetadata", () => {
@@ -99,9 +92,7 @@ describe("local meta-request handling", () => {
         content: [{ type: "text", text: "Do not use this later message." }],
       },
     ]);
-    expect(makeLocalTitle(input)).toBe(
-      "Fix the login timeout with a safe retry.",
-    );
+    expect(makeLocalTitle(input)).toBe("Fix the login timeout with a safe retry.");
     expect(
       makeLocalTitle(
         prompt([
@@ -125,17 +116,13 @@ describe("local meta-request handling", () => {
         content: [
           {
             type: "text",
-            text:
-              "Initial request: preserve the user's wording. " +
-              "αβ日本語 ".repeat(80),
+            text: "Initial request: preserve the user's wording. " + "αβ日本語 ".repeat(80),
           },
         ],
       },
       {
         role: "assistant",
-        content: [
-          { type: "text", text: "Older exchange. " + "old ".repeat(80) },
-        ],
+        content: [{ type: "text", text: "Older exchange. " + "old ".repeat(80) }],
       },
       {
         role: "tool",
@@ -143,15 +130,11 @@ describe("local meta-request handling", () => {
       },
       {
         role: "user",
-        content: [
-          { type: "text", text: "Latest question: keep this exact fact." },
-        ],
+        content: [{ type: "text", text: "Latest question: keep this exact fact." }],
       },
       {
         role: "assistant",
-        content: [
-          { type: "text", text: "Latest answer: no conclusion is inferred." },
-        ],
+        content: [{ type: "text", text: "Latest answer: no conclusion is inferred." }],
       },
     ]);
     const first = makeCompactionDigest(long, 220);
@@ -168,11 +151,8 @@ describe("local meta-request handling", () => {
   });
 
   test("meta.compactionFailsClearlyWhenTheBudgetCannotFitItsRequiredLabels", () => {
-    expect(() =>
-      makeCompactionDigest(
-        prompt([{ role: "user", content: [{ type: "text", text: "one" }] }]),
-        1,
-      ),
-    ).toThrow(/budget/i);
+    expect(() => makeCompactionDigest(prompt([{ role: "user", content: [{ type: "text", text: "one" }] }]), 1)).toThrow(
+      /budget/i,
+    );
   });
 });

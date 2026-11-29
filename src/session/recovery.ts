@@ -14,10 +14,7 @@ export interface RecoveryBlock {
  * is clean. Prefers the oldest pending command; an active turn without a
  * recorded command still blocks and is reported generically.
  */
-export function describeRecoveryBlock(
-  entry: SessionRegistryEntry,
-  now: number = Date.now(),
-): RecoveryBlock | null {
+export function describeRecoveryBlock(entry: SessionRegistryEntry, now: number = Date.now()): RecoveryBlock | null {
   const pending = Object.values(entry.pendingCommands);
   if (pending.length === 0 && entry.activeTurnId === undefined) return null;
   return {
@@ -28,10 +25,7 @@ export function describeRecoveryBlock(
   };
 }
 
-const RECOVERY_CHOICES = [
-  { label: "Abandon the stuck turn and restart fresh" },
-  { label: "Keep waiting" },
-];
+const RECOVERY_CHOICES = [{ label: "Abandon the stuck turn and restart fresh" }, { label: "Keep waiting" }];
 
 function formatAge(ageMs: number): string {
   const seconds = Math.floor(ageMs / 1000);
@@ -47,9 +41,7 @@ function formatAge(ageMs: number): string {
  * unknown turn, and it cannot stop a still-running orphan elsewhere.
  */
 export function renderRecoveryPrompt(block: RecoveryBlock): string {
-  const lines = RECOVERY_CHOICES.map(
-    (choice, index) => `${"ABCD"[index] ?? "?"}. ${choice.label}`,
-  );
+  const lines = RECOVERY_CHOICES.map((choice, index) => `${"ABCD"[index] ?? "?"}. ${choice.label}`);
   return `**Recovery needed** (opencode-muse bridge message, not the model): the previous turn (${block.method}, stuck for ${formatAge(block.ageMs)}) has an unknown outcome — it may or may not have run.\n${lines.join("\n")}\nReply A to abandon it and restart fresh (Muse-side history is dropped; re-prompt afterwards), or B to keep waiting. Reply with one option (letter, number, or name). Anything else keeps waiting.`;
 }
 
