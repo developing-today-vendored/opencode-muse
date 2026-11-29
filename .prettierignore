@@ -1,3 +1,7 @@
 dist/
 node_modules/
 package-lock.json
+# Generated schema ledger: its 1-space JSON layout is owned by the
+# snapshot tooling (see the note in the file); a formatter must not
+# rewrite it.
+etc/msp-schema/snapshots.json
