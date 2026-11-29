@@ -1,0 +1,74 @@
+name: auto-format
+
+# Replicated from developing-today/code's auto-format PoC (code#2015),
+# tracked by code#10416. Adapted to this repo: there is no nix/treefmt
+# here, so the pass runs Prettier (config in .prettierrc.json, matching
+# the repo's existing style). package.json / package-lock.json are not
+# touched; the workflow invokes Prettier through npx.
+#
+# Invariants kept from the PoC:
+#   1. Formatting NEVER gates a merge: this workflow is not a check and
+#      nothing requires it.
+#   2. cancel-in-progress is false: a pass is never cancelled
+#      mid-commit; a queued pass just finds nothing to change.
+#   3. Loop guard: a run whose HEAD is already the bot's auto-format
+#      commit exits immediately, and a pass commits only when the
+#      formatter actually changed files (formatting is idempotent, so
+#      a bot commit can never produce another bot commit).
+#   4. Bot commits go directly to main with a clear style message.
+#
+# Pushes use the default GITHUB_TOKEN (contents: write); pushes made
+# with it do not retrigger workflows, which reinforces invariant 3.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-format-main
+  cancel-in-progress: false
+
+jobs:
+  prettier:
+    name: prettier auto-format
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Exit early if HEAD is the last auto-format commit
+        id: guard
+        run: |
+          subject="$(git log -1 --format=%s)"
+          author="$(git log -1 --format=%an)"
+          if [ "$subject" = "style(prettier): auto-format on main" ] && [ "$author" = "github-actions[bot]" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "HEAD is the auto-format bot commit; nothing to do."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          node-version: 22
+
+      - name: Format with Prettier and commit any fixes
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          npx --yes prettier@3 --write .
+          if git diff --quiet; then
+            echo "Tree already formatted; no commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "style(prettier): auto-format on main"
+          git push origin HEAD:main
